@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.2 — 2026-11-29
+
+- Updated the MCP protocol dependencies, compiler and build tools.
+
 ## 1.14.1 — 2026-11-16
 
 - Use the GET-based SDK and canonical lookup guidance. Tool names, inputs, response passthrough and API 2.2 selection are unchanged. Existing API POST calls remain supported.
