@@ -1,0 +1,59 @@
+{
+  "phone": {
+    "phone": "+14153755556",
+    "valid": true,
+    "country": "US",
+    "type": "unknown",
+    "national": "(415) 375-5556",
+    "international": "+1 415 375 5556",
+    "state": "CA",
+    "state_name": "California",
+    "timezone": "America/Los_Angeles"
+  },
+  "carrier": {
+    "phone": "+14153755556",
+    "valid": true,
+    "country": "US",
+    "type": "mobile",
+    "national": "(415) 375-5556",
+    "international": "+1 415 375 5556",
+    "carrier": "Example Mobile",
+    "burner": false,
+    "state": "CA",
+    "state_name": "California",
+    "timezone": "America/Los_Angeles",
+    "city": null
+  },
+  "caller": {
+    "phone": "+14153755556",
+    "valid": true,
+    "country": "US",
+    "type": "unknown",
+    "national": "(415) 375-5556",
+    "international": "+1 415 375 5556",
+    "caller": "EXAMPLE CALLER",
+    "state": "CA",
+    "state_name": "California",
+    "timezone": "America/Los_Angeles"
+  },
+  "hlr": {
+    "phone": "+14153755556",
+    "valid": true,
+    "country": "US",
+    "type": "unknown",
+    "national": "(415) 375-5556",
+    "international": "+1 415 375 5556",
+    "live": false,
+    "connected": false,
+    "state": "CA",
+    "state_name": "California",
+    "timezone": "America/Los_Angeles",
+    "roaming": null,
+    "roaming_network": null,
+    "roaming_country": null,
+    "network": null,
+    "original_network": null,
+    "mcc": null,
+    "mnc": null
+  }
+}

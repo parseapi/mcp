@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.3 — 2026-11-30
+
+- The HTTP server serves its crawler policy on GET and HEAD. Phone tool descriptions clarify which details each lookup returns and when plan access applies.
+
 ## 1.14.2 — 2026-11-29
 
 - Updated the MCP protocol dependencies, compiler and build tools.

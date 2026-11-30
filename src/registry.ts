@@ -519,7 +519,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'carrier',
-		'Look up current carrier, line type and burner flag. Type uses the provider observation when mapped; otherwise it retains the numbering-plan type. The complete result includes issuing city and state when known, within the same metered lookup, including Free allowance units.',
+		'Phone validation and formatting, plus current carrier, line type and burner flag. The single type field uses the provider observation when mapped; otherwise it retains the numbering-plan type. The complete result includes issuing city and state when known, within the same Carrier lookup unit, including Free allowance units. Timezone follows Phone plan access. Does not run Caller ID or HLR checks.',
 		{
 			number: z.string().describe('Phone number, e.g. +14155552671'),
 			country: iso2('country code for national-format numbers').optional(),
@@ -529,7 +529,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'caller',
-		'Look up the caller ID name (CNAM) for a NANP (+1) phone number. caller is the record verbatim, null when no record or outside NANP. Metered per lookup on a NANP number.',
+		'Phone validation, numbering-plan type and formatting, plus the caller ID name (CNAM) for a NANP (+1) number. caller is the record verbatim, null when no record or outside NANP. State and timezone follow Phone plan access. Metered per lookup on a NANP number. Does not run Carrier or HLR checks.',
 		{
 			number: z.string().describe('Phone number, e.g. +18004633339'),
 			country: iso2('country code for national-format numbers').optional(),
@@ -538,7 +538,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'hlr',
-		'Phone status at the last check: live means assigned and connected means reachable at that check. Cached results may be returned. Available roaming and network diagnostics are included in the complete metered result, including Free allowance units. Null is unconfirmed.',
+		'Phone validation, numbering-plan type and formatting, plus status at the last check: live means assigned and connected means reachable at that check. Cached results may be returned. Available roaming and network diagnostics are included in the same HLR lookup unit, including Free allowance units. State and timezone follow Phone plan access. Null is unconfirmed. Does not run Carrier or Caller ID checks.',
 		{
 			number: z.string().describe('Phone number, e.g. +447712345678'),
 			country: iso2('country code for national-format numbers').optional(),

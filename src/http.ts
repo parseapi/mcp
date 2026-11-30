@@ -107,6 +107,15 @@ function isBrowserVisit(req: IncomingMessage, path: string | undefined): boolean
 createServer((req, res) => {
 	const path = (req.url ?? '/').split('?')[0];
 
+	// Crawlers can read the policy without authenticating to the MCP transport.
+	if ((req.method === 'GET' || req.method === 'HEAD') && path === '/robots.txt') {
+		res.writeHead(200, {
+			'content-type': 'text/plain; charset=utf-8',
+			'cache-control': 'public, max-age=3600',
+		}).end('User-agent: *\nDisallow: /\n');
+		return;
+	}
+
 	// Keep setup content on the existing website; MCP clients retain this URL.
 	if (isBrowserVisit(req, path)) {
 		res.writeHead(302, {

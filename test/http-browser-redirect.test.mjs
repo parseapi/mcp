@@ -100,6 +100,23 @@ async function rpcResponse(response) {
 test('browser redirect preserves the authenticated MCP endpoint and discovery routes', { timeout: 20000 }, async t => {
 	const origin = await startServer(t);
 
+	await t.test('robots is publicly readable while the transport stays authenticated', async () => {
+		for (const method of ['GET', 'HEAD']) {
+			const response = await request(origin, '/robots.txt', { method });
+			assert.equal(response.status, 200);
+			assert.equal(response.headers.get('content-type'), 'text/plain; charset=utf-8');
+			assert.equal(response.headers.get('cache-control'), 'public, max-age=3600');
+			assert.equal(response.headers.get('www-authenticate'), null);
+			assert.equal(response.headers.get('set-cookie'), null);
+			assert.equal(await response.text(), method === 'HEAD' ? '' : 'User-agent: *\nDisallow: /\n');
+		}
+		for (const [path, method] of [['/', 'GET'], ['/robots.txt/extra', 'GET'], ['/robots.txt', 'POST']]) {
+			const response = await request(origin, path, { method });
+			assertUnauthorized(response);
+			await response.arrayBuffer();
+		}
+	});
+
 	await t.test('explicit HTML navigation redirects to the existing MCP page', async () => {
 		for (const [path, accept] of [
 			['/', 'text/html'],

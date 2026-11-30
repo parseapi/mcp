@@ -141,6 +141,21 @@ async function setup(t, { key = 'test_key', transport = 'stdio', fetch } = {}) {
 	return { rpc, calls };
 }
 
+test('phone checks preserve the complete Phone foundation without extra lookups', async t => {
+	const fixtures = JSON.parse(await readFile(new URL('./fixtures/phone-foundation.json', import.meta.url), 'utf8'));
+	for (const transport of ['stdio', 'http']) {
+		await t.test(transport, async t => {
+			const { rpc, calls } = await setup(t, { transport, fetch: call => response(fixtures[call.url.pathname.split('/')[1]]) });
+			for (const operation of ['carrier', 'caller', 'hlr']) {
+				const before = calls.length;
+				assert.deepEqual(body(await rpc.call(operation, { number: '+14153755556' })), fixtures[operation]);
+				assert.equal(calls.length, before + 1);
+				assert.equal(decodeURIComponent(calls.at(-1).url.pathname), `/${operation}/+14153755556`);
+			}
+		});
+	}
+});
+
 test('tool names and argument schemas match the reviewed public baseline', async (t) => {
 	const { rpc, calls } = await setup(t, { key: null });
 	const result = await rpc.request('tools/list', {});
