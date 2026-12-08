@@ -1641,7 +1641,7 @@
         "Road distance, routing or travel time",
         "Official romanization from ASCII folding",
         "A fresh upstream acquisition on every request",
-        "City execution through /task or /preflight; those admission policies are separate"
+        "City is outside the supported operations for /agent/preflight and /agent/task"
       ],
       "required_context": [
         "Store the own city_ ID from a selected response; do not substitute an upstream identifier or a display name",

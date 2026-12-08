@@ -26,7 +26,7 @@ for (const mode of ['compact', 'full']) for (const transport of ['stdio', 'http'
 		assert.deepEqual(result.result.structuredContent, body(result));
 		assert.equal(calls.length, 1);
 		const { url, init } = calls[0];
-		assert.equal(url.pathname, '/preflight');
+		assert.equal(url.pathname, '/agent/preflight');
 		assert.equal(url.search, '');
 		assert.equal(init.method, 'POST');
 		assert.equal(init.redirect, 'manual');

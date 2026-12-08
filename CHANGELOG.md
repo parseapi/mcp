@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.4 — 2026-12-08
+
+- Use the canonical /agent routes for preflight and task tools, and use those route names in the operation catalog. Tool names, tool inputs and the API 2.2 pin are unchanged.
+
 ## 1.14.3 — 2026-11-30
 
 - The HTTP server serves its crawler policy on GET and HEAD. Phone tool descriptions clarify which details each lookup returns and when plan access applies.

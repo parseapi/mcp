@@ -9,7 +9,7 @@ for(const mode of ['full','compact'])test(`${mode} bounded task tools preserve I
 	const id=`task_${'b'.repeat(40)}`;
 	const result=await rpc.call('task_lookup',{task_id:id,request_id:'stable-id',operation:'email',value:'person@example.test',deep:true});
 	assert.equal(body(result).status_code,503);assert.equal(body(result).result.valid,null);
-	assert.equal(calls.length,1);assert.equal(calls[0].url.pathname,`/task/${id}/lookup`);
+	assert.equal(calls.length,1);assert.equal(calls[0].url.pathname,`/agent/task/${id}/lookup`);
 	assert.equal(new Headers(calls[0].init.headers).get('Idempotency-Key'),'stable-id');
 	assert.equal(new Headers(calls[0].init.headers).get('X-API-Key'),'fixture');
 	assert.deepEqual(JSON.parse(calls[0].init.body),{operation:'email',value:'person@example.test',deep:true});
@@ -17,7 +17,7 @@ for(const mode of ['full','compact'])test(`${mode} bounded task tools preserve I
 	assert.equal(tools.find(x=>x.name==='task_lookup').annotations.idempotentHint,true);
 	assert.equal(tools.find(x=>x.name==='task_create').annotations.readOnlyHint,false);
 	await rpc.call('task_create',{operations:[{operation:'vat',count:2,deep:true}],budget_usd:'0.50',request_id:'create'});
-	assert.equal(calls.length,2);assert.equal(calls[1].url.pathname,'/task');
+	assert.equal(calls.length,2);assert.equal(calls[1].url.pathname,'/agent/task');
 	assert.equal(JSON.parse(calls[1].init.body).request_id,undefined);
 	const invalid=await rpc.call('task_lookup',{task_id:id,request_id:'invalid',operation:'email',value:'x',deep:'true'});assert.equal(invalid.result.isError,true);assert.equal(calls.length,2);
 });
