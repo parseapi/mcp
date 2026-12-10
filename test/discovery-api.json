@@ -87,17 +87,14 @@
                 "minimum": 1,
                 "type": "integer"
               },
-              "deep": {
-                "type": "boolean"
-              },
               "operation": {
                 "enum": [
                   "email",
+                  "email_verify",
                   "domain",
                   "dns",
                   "mx",
                   "country",
-                  "vat",
                   "carrier",
                   "caller",
                   "hlr",

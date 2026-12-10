@@ -9,7 +9,7 @@ for (const transport of ['stdio','http']) for (const mode of ['full','compact'])
     t.mock.method(globalThis,'fetch',async input => new Response(JSON.stringify(new URL(String(input)).pathname.startsWith('/country/') ? country : weather)));
     const rpc=await connect('fixture',transport,{mode});t.after(()=>rpc.close());
     for (const [operation,args,expected] of [
-      ['country',{code:'US',deep:true},country], ['weather',{lat:0,lon:0,deep:true},weather],
+      ['country',{code:'US'},country], ['weather',{lat:0,lon:0},weather],
     ]) {
       const response=mode==='compact' ? await rpc.call('lookup',{operation,arguments:args}) : await rpc.call(operation,args);
       assert.deepEqual(body(response),expected);

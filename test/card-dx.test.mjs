@@ -44,10 +44,10 @@ for (const transport of ['stdio', 'http']) {
 				assert.deepEqual(body(await card({ bin })), record);
 				assert.equal(decodeURIComponent(calls.at(-1).url.pathname.slice('/card/'.length)), bin);
 				assert.equal(calls.at(-1).url.search, '');
-				assert.equal(new Headers(calls.at(-1).init.headers).get('X-API-Version'), '2.2.0');
+				assert.equal(new Headers(calls.at(-1).init.headers).get('X-API-Version'), '2.4.0');
 			}
 			const detail = body(await rpc.call('discover', { operation: 'card' })).operations[0];
-			assert.deepEqual(Object.keys(detail.inputSchema.properties), ['bin', 'deep']);
+			assert.deepEqual(Object.keys(detail.inputSchema.properties), ['bin']);
 			assert.equal(detail.inputSchema.properties.bin.maxLength, 64);
 			assert.equal(typeof detail.inputSchema.properties.bin.pattern, 'string');
 			assert.equal(detail.policy_available, true);
@@ -57,7 +57,7 @@ for (const transport of ['stdio', 'http']) {
 			for (const field of ['type', 'maxLength', 'pattern']) {
 				assert.equal(detail.policy.input_schema.properties.bin[field], detail.inputSchema.properties.bin[field]);
 			}
-			assert.match(detail.policy.uncertainty.bin.value, /compare prefix to this value/);
+			assert.match(detail.policy.uncertainty.bin.value, /compare it with the recorded prefix/i);
 			assert.match(detail.policy.uncertainty['prefix'].null, /HTTP 200/);
 			assert.match(detail.policy.uncertainty['prefix'].equals_bin, /fields can still be null/);
 			assert.match(detail.policy.uncertainty['prefix'].shorter_than_bin, /broader reference match/i);
@@ -68,10 +68,10 @@ for (const transport of ['stdio', 'http']) {
 			assert.equal(detail.policy.access.effective_access, null);
 			assert.equal(detail.policy.billing.monetary_quote, null);
 			assert.equal(detail.policy.retry.successful_unknown_retried, false);
-			assert.equal(detail.policy.docs.help, 'https://api.parseapi.com/version/2.2.0/card/help');
+			assert.equal(detail.policy.docs.help, 'https://api.parseapi.com/version/2.4.0/card/help');
 			assert.equal(calls.length, valid.length, 'Discovery must not make another API request');
-			await card({ bin:'51', deep:true });
-			assert.equal(calls.at(-1).url.search, '?deep=true');
+			await card({ bin:'51' });
+			assert.equal(calls.at(-1).url.search, '');
 		});
 	}
 }

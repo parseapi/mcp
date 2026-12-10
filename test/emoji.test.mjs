@@ -42,16 +42,16 @@ for (const transport of ['stdio', 'http']) {
 			await call('emoji_search',{query:'face',category:'Smileys & Emotion',max_version:'18.0',include_skin_tones:false,offset:0});
 			await call('emoji_browse',{include_skin_tones:false,offset:2});
 			await call('emoji_categories',{});
-			assert.deepEqual(body(await call('emoji_parse',{text:'x 👍🏿 👍🏿',deep:true,lang:'fr'})),payload);
+			assert.deepEqual(body(await call('emoji_parse',{text:'x 👍🏿 👍🏿',lang:'fr'})),payload);
 			assert.deepEqual(Object.fromEntries(calls[0].url.searchParams),{shortcode_source:'github'});
 			assert.deepEqual(Object.fromEntries(calls[1].url.searchParams),{q:'face',category:'Smileys & Emotion',max_version:'18.0',include_skin_tones:'false',offset:'0'});
 			assert.deepEqual(Object.fromEntries(calls[2].url.searchParams),{include_skin_tones:'false',offset:'2'});
 			assert.equal(calls[3].url.pathname,'/emoji/categories');
 			assert.equal(calls[4].url.pathname,'/emoji/parse');
-			assert.deepEqual(Object.fromEntries(calls[4].url.searchParams),{text:'x 👍🏿 👍🏿',lang:'fr',deep:'true'});
+			assert.deepEqual(Object.fromEntries(calls[4].url.searchParams),{text:'x 👍🏿 👍🏿',lang:'fr'});
 			assert.equal(calls[4].init.method??'GET','GET');
 			assert.equal(calls[4].init.body,undefined);
-			assert.equal(new Headers(calls[4].init.headers).get('X-API-Version'),'2.2.0');
+			assert.equal(new Headers(calls[4].init.headers).get('X-API-Version'),'2.4.0');
 			assert.equal(calls.length,5);
 		});
 	}

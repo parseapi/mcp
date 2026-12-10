@@ -21,14 +21,14 @@ async function setup(t, { key = 'test_key', transport = 'http', mode = 'compact'
 test('compact catalog advertises discovery and task controls; full preserves every lookup schema', async (t) => {
 	const { rpc, calls } = await setup(t);
 	const compact = (await rpc.request('tools/list', {})).result.tools;
-	assert.deepEqual(compact.map(t => t.name).sort(), ['discover', 'lookup', 'preflight', 'task_cancel', 'task_create', 'task_lookup', 'task_status', ...['bulk_upload', 'bulk_preview', 'bulk_start', 'bulk_status', 'bulk_result']].sort());
+	assert.deepEqual(compact.map(t => t.name).sort(), ['discover', 'lookup', 'preflight', 'task_cancel', 'task_create', 'task_lookup', 'task_status', ...['bulk_prepare_upload', 'bulk_upload', 'bulk_preview', 'bulk_start', 'bulk_status', 'bulk_result']].sort());
 	const expected = JSON.parse(await readFile(new URL('./discovery-api.json', import.meta.url), 'utf8'));
 	assert.deepEqual(publicSurface(compact.filter(tool => !tool.name.startsWith('task_') && !tool.name.startsWith('bulk_'))), expected);
 	const full = await connect(null, 'http');
 	t.after(() => full.close());
 	const listed = (await full.request('tools/list', {})).result.tools;
 	const expectedNames = JSON.parse(await readFile(new URL('./public-api.json', import.meta.url), 'utf8'));
-	assert.equal(listed.length, expectedNames.length + 10);
+	assert.equal(listed.length, expectedNames.length + 11);
 	assert.ok(JSON.stringify(compact.filter(tool => !tool.name.startsWith('bulk_'))).length < JSON.stringify(listed.filter(tool => !tool.name.startsWith('bulk_'))).length / 4);
 	for (const name of ['email', 'domain', 'dns', 'mx', 'country']) {
 		const detail = body(await rpc.call('discover', { operation: name }));
@@ -45,7 +45,7 @@ test('discovery is local, versioned and separates static policy from account fac
 	const data = body(raw);
 	assert.deepEqual(raw.result.structuredContent, data);
 	assert.equal(data.schema_version, '1.0.0');
-	assert.equal(data.api_version, '2.2.0');
+	assert.equal(data.api_version, '2.4.0');
 	assert.equal(data.effective_access, 'not_evaluated');
 	assert.equal(data.pricing, 'not_quoted');
 	assert.deepEqual(data.policy_operations, ["card", "city", "country", "dns", "domain", "email", "email_verify", "emoji", "emoji_browse", "emoji_catalog", "emoji_categories", "emoji_convert", "emoji_parse", "emoji_search", "holiday", "mx", "postal", "postal_distance", "postal_nearby", "time", "time_zones"]);
@@ -70,8 +70,8 @@ test('discovery searches, pages and explicitly identifies unreviewed policy', as
 		names.push(...page.operations.map(t => t.name));
 		offset = page.next_offset;
 	} while (offset !== null);
-	assert.equal(new Set(names).size, 66);
-	assert.equal(names.length, 66);
+	assert.equal(new Set(names).size, 65);
+	assert.equal(names.length, 65);
 	assert.ok(!names.some(n => ['ip_self', 'swift', 'routing', 'litigator', 'rnd', 'screenshot', 'url', 'discover', 'lookup'].includes(n)));
 	const unreviewed = body(await rpc.call('discover', { operation: 'date' })).operations[0];
 	assert.equal(unreviewed.policy_available, false);
@@ -105,7 +105,7 @@ test('invalid discovery and compact arguments never call HTTP', async (t) => {
 	for (const [operation, args] of [
 		['email', {}], ['dns', { domain: 'example.com', type: 'ANY' }], ['country', { code: 3 }],
 		['time', { lat: 0 }], ['time', { timezone: 'UTC', lat: 0, lon: 0 }],
-		['timezone', { lat: 0, lon: 0, to: 'UTC' }], ['date', { format: 'mdy' }],
+		['timezone', { lat: 0, lon: 0, to: [] }], ['date', { format: 'mdy' }],
 	]) {
 		assert.equal(body(await rpc.call('lookup', { operation, arguments: args })).code, 'invalid_request');
 	}
@@ -122,7 +122,7 @@ test('compact lookup preserves every existing route, query, payload and API pin'
 		const call = calls.at(-1);
 		assert.equal(call.url.pathname, pathname, name);
 		assert.deepEqual(Object.fromEntries(call.url.searchParams), query, name);
-		assert.equal(new Headers(call.init.headers).get('x-api-version'), '2.2.0');
+		assert.equal(new Headers(call.init.headers).get('x-api-version'), '2.4.0');
 		assert.equal(new Headers(call.init.headers).get('x-api-key'), 'test_key');
 		assert.equal(call.init.redirect, 'manual');
 	}
@@ -134,7 +134,7 @@ test('compact lookup preserves every existing route, query, payload and API pin'
 test('compact lookup preserves API errors and retry economics', async (t) => {
 	const error = { code: 'service_unavailable', message: 'Try later', docs: null, request_id: 'req_fixture' };
 	const { rpc, calls } = await setup(t, { fetch: () => response(error, 503) });
-	const paid = await rpc.call('lookup', { operation: 'email', arguments: { email: 'a@example.com', deep: true } });
+	const paid = await rpc.call('lookup', { operation: 'email_verify', arguments: { email: 'a@example.com' } });
 	assert.equal(paid.result.isError, true);
 	assert.deepEqual(body(paid), { ...error, retry_after: '0' });
 	assert.equal(calls.length, 1);

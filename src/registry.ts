@@ -9,16 +9,12 @@ import { registerBulk } from './bulk.js';
 
 import packageJson from '../package.json' with { type: 'json' };
 export const VERSION = packageJson.version;
-const API_VERSION = '2.2.0';
+const API_VERSION = '2.4.0';
 const AU_POSTAL_NOTICE = 'Incorporates or developed using G-NAF © Geoscape Australia licensed by the Commonwealth of Australia under the Open Geo-coded National Address File (G-NAF) End User Licence Agreement. Geographic choices are not mailing-address verification. Source, adaptations and licence: https://parseapi.com/legal/attribution#postal-au';
 
 type Client = ReturnType<typeof parseAPI>;
 export type Transport = 'stdio' | 'http';
 
-const deep = z
-	.boolean()
-	.optional()
-	.describe('Legacy profile request flag. API 2.2 paid plans include profile detail automatically. Existing access rules and explicit metered operations remain unchanged.');
 const lat = z.number().min(-90).max(90).describe('Latitude in decimal degrees');
 const lon = z.number().min(-180).max(180).describe('Longitude in decimal degrees');
 const iso2 = (what: string) => z.string().describe(`ISO 3166-1 alpha-2 ${what}, e.g. US`);
@@ -33,16 +29,17 @@ const titleWords: Record<string, string> = {
 	us: 'US', ach: 'ACH', url: 'URL', hlr: 'HLR', useragent: 'User Agent',
 };
 
+const cityRelationId = z.string().regex(/^city_[23456789abcdefghjkmnpqrstuvwxyz]{12}$/).describe('Stable City ID selected from a lookup or search.');
 const cityScope = {
 	type: z.string().min(1).max(60).optional().describe('Stored place type, such as city or ward; filters eligible places without inferring legal status.'),
-	grain: z.enum(['municipality', 'subdivision', 'locality', 'metropolitan_area']).optional().describe('Reviewed entity grain. Unreviewed places do not match; requires City foundation readiness.'),
-	hierarchy: z.boolean().optional().describe('Include reviewed grain and immediate parent summary, or null when unknown. Requires foundation readiness; otherwise 503.'),
+	level: z.enum(['municipality', 'subdivision', 'locality', 'metropolitan_area']).optional().describe('Reviewed place level. Unreviewed places do not match; requires City foundation readiness.'),
+
 };
-const cityAliases = z.boolean().optional().describe('Match reviewed normalized aliases. Compatibility characters, case and whitespace normalize; native marks and accents remain. No spelling guesses. Requires foundation readiness.');
-const cityAmbiguity = z.literal('error').optional().describe('Reject an exact name or nearby anchor matching multiple eligible places with HTTP 409 ambiguous_city and bounded candidate identities. Add filters or choose a stable id from city_search.');
-const cityRomanized = z.boolean().optional().describe('Include a reviewed official romanized name and its language. No ASCII-folding fallback; missing or conflicting forms are null.');
-const cityResourceResponse = { romanized: cityRomanized };
-const cityListResponse = { romanized: cityRomanized };
+const destinationZone = z.string().trim().min(1).max(64).refine(zone => !zone.includes(','), 'Pass one timezone per entry.');
+const destinations = z.union([destinationZone, z.array(destinationZone).min(1).max(10)]).optional()
+	.describe('One IANA timezone or an ordered array of up to ten. Results are in to, in the same order.');
+const cityAliases = z.boolean().optional().describe('Match reviewed normalized aliases. Compatibility characters, case and whitespace normalize; native marks and accents remain. No spelling guesses. ');
+
 const citySort = (terms: readonly string[]) => z.string().min(1).max(100).regex(new RegExp(`^[+-]?(${terms.join('|')})(,[+-]?(${terms.join('|')}))*$`)).optional().describe('Comma-separated sort terms. Prefix a term with + or - for its direction. Stable ids break ties; unknown values sort last.');
 const cityCodeList = z.union([z.string().min(2).max(149), z.array(z.string().regex(/^[a-zA-Z]{2}$/)).min(1).max(50)]).optional();
 const cityCollectionFilters = {
@@ -54,16 +51,15 @@ const cityCollectionFilters = {
 	exclude_countries: cityCodeList.describe('Exclude ISO2 countries, as CSV or an array.'),
 	timezones: z.union([z.string().min(1).max(5049), z.array(z.string().min(1).max(100)).min(1).max(50)]).optional().describe('Include exact IANA timezones, as CSV or an array.'),
 	bbox: z.string().optional().describe('Stored-center bounds as west,south,east,north in degrees. West greater than east crosses the date line.'),
-	cursor: z.string().optional().describe('Opaque continuation cursor. Reuse with exactly the same query, filters, limit, display language, Deep, hierarchy and origin.'),
+	cursor: z.string().optional().describe('The cursor query value from the returned next path. Reuse with exactly the same query, filters, limit, display language, and origin.'),
 };
-const cityPage = z.boolean().optional().describe('Opt into next_cursor on search or named-nearby collections. A cursor also enables paging.');
-function cityCollectionArguments(args: { min_population?: number; max_population?: number; min_elevation?: number; max_elevation?: number; countries?: string | string[]; exclude_countries?: string | string[]; timezones?: string | string[]; bbox?: string; sort?: string; page?: boolean; cursor?: string; romanized?: boolean }) {
+function cityCollectionArguments(args: { min_population?: number; max_population?: number; min_elevation?: number; max_elevation?: number; countries?: string | string[]; exclude_countries?: string | string[]; timezones?: string | string[]; bbox?: string; sort?: string; cursor?: string }) {
 	return { minPopulation: args.min_population, maxPopulation: args.max_population, minElevation: args.min_elevation, maxElevation: args.max_elevation,
 		countries: args.countries, excludeCountries: args.exclude_countries, timezones: args.timezones,
-		bbox: args.bbox, sort: args.sort, page: args.page || undefined, cursor: args.cursor, romanized: args.romanized || undefined };
+		bbox: args.bbox, sort: args.sort, cursor: args.cursor };
 }
 
-const languageTools = new Set(["ip","ip_self","asn","company","continent","continent_countries","country","country_states","state","state_counties","county","state_districts","district","city","city_id","city_search","city_nearest","city_nearby","postal","postal_nearby","postal_distance","currency","language","date","time","timezone","emoji","emoji_search","emoji_browse","emoji_parse","emoji_catalog","point","city_list","city_nearby_coordinates","city_children","city_ancestors","city_siblings"]);
+const languageTools = new Set(["ip","ip_self","asn","continent","continent_countries","country","country_states","state","state_counties","county","state_districts","district","city","city_id","city_search","city_nearest","city_nearby","postal","postal_nearby","postal_distance","currency","language","date","time","timezone","emoji","emoji_search","emoji_browse","emoji_parse","emoji_catalog","point","city_list","city_nearby_coordinates","city_children","city_ancestors","city_siblings"]);
 const displayLanguage = z.string().min(2).max(64).optional()
 	.describe('Optional display language, such as fr or zh-Hant. IDs, numeric values and input parsing stay unchanged.');
 
@@ -74,10 +70,9 @@ const emojiFilters = {
 	version: z.string().optional().describe('Exact Emoji release version, such as 17.0.'),
 	max_version: z.string().optional().describe('Latest Emoji release to include, such as 16.0.'),
 	include_skin_tones: z.boolean().optional().describe('Include skin-tone variants. Explicit false excludes them.'),
-	offset: z.number().int().min(0).max(100000).optional().describe('Page offset. Reuse next_offset with the same filters.'),
-	deep: deep.describe("Include optional detail when supported; access follows this operation's plan or included-unit rules."),
-};
+	offset: z.number().int().min(0).max(100000).optional().describe('Page offset from the returned next path. Keep the same filters.'),
 
+};
 
 /** Preserve the published alias tools' result keys without duplicating facts. */
 function legacyDistrictResult(value: unknown): unknown {
@@ -107,14 +102,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		{ capabilities: { tools: {} } }
 	);
 
-	const parse = key ? parseAPI(key, {
-		// Tool descriptions and responses share this contract on both transports.
-		fetch: (input, init) => {
-			const headers = new Headers(init?.headers);
-			headers.set('X-API-Version', API_VERSION);
-			return fetch(input, { ...init, headers });
-		},
-	}) : null;
+	const parse = key ? parseAPI(key) : null;
 
 	function tool<S extends z.ZodRawShape>(
 		name: string,
@@ -124,7 +112,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		refine?: (schema: z.ZodObject<S>) => z.ZodObject<S>
 	): void {
 		const localized = languageTools.has(name);
-		const input = z.object(localized ? { ...shape, lang: displayLanguage } : shape);
+		const input = z.strictObject(localized ? { ...shape, lang: displayLanguage } : shape);
 		const schema = refine ? refine(input as z.ZodObject<S>) : input;
 		const invoke = async (args: unknown, signal: AbortSignal): Promise<ToolResult> => {
 			if (!parse) return noKeyResult(transport);
@@ -160,15 +148,15 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	tool(
 		'ip',
 		'Look up an IPv4 or IPv6 address: country, continent and origin ASN/operator. Paid plans automatically include supported approximate city/state, state name, postal code, latitude/longitude, timezone, routed network, ASN category and datacenter/relay/Tor/VPN/proxy flags. Unknown location values are null. ASN category is not subscriber connection technology; proxy/VPN false means unlisted.',
-		{ ip: z.string().describe('IPv4 or IPv6 address, e.g. 8.8.8.8'), deep },
-		(c, a, request) => c.ip(a.ip, { ...request, deep: a.deep })
+		{ ip: z.string().describe('IPv4 or IPv6 address, e.g. 8.8.8.8') },
+		(c, a, request) => c.ip(a.ip, request)
 	);
 	if (transport === 'stdio') {
 		tool(
 			'ip_self',
 			'Look up the public IP of the machine running this MCP server.',
-			{ deep },
-			(c, a, request) => c.ip.self({ ...request, deep: a.deep })
+			{},
+			(c, a, request) => c.ip.self(request)
 		);
 	}
 	tool(
@@ -186,8 +174,8 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	tool(
 		'country',
 		'Country everyday reference: name, name_full, name_local, demonym, iso_alpha3 and iso_numeric identifiers, continent, region and subregion, currency, languages, calling code, flag, timezones, borders, bloc memberships, capital object (name, latitude, longitude), postal_format guidance and postal_regex syntax checking on every plan. Postal patterns do not establish assignment or deliverability. Paid plans automatically include population, total area and national statistics (gdp_usd, gdp_per_capita_usd, population_growth_percent, urban_population_percent and internet_users_percent), geography including elevation_average in meters, and a tax reference object (name, rate) and locale conventions. Unknown values stay null.',
-		{ code: iso2('country code'), deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.') },
-		(c, a, request) => c.country(a.code, { ...request, deep: a.deep })
+		{ code: iso2('country code') },
+		(c, a, request) => c.country(a.code, request)
 	);
 	tool(
 		'country_states',
@@ -201,9 +189,8 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		{
 			code: z.string().describe('State code or name, e.g. colorado, NC'),
 			country: countryOpt,
-			deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.'),
 		},
-		(c, a, request) => c.state(a.code, { ...request, deep: a.deep, country: a.country })
+		(c, a, request) => c.state(a.code, { ...request, country: a.country })
 	);
 	for (const deprecated of [false, true]) {
 		tool(
@@ -214,10 +201,9 @@ export function buildServer(key: string | null, transport: Transport, options: {
 			{
 				code: z.string().describe('State code or name, e.g. NC, colorado'),
 				country: countryOpt,
-				deep: deep.describe('Include population in each county on a paid plan.'),
 			},
 			async (c, a, request) => {
-				const result = await c.state.counties(a.code, { ...request, deep: a.deep, country: a.country });
+				const result = await c.state.counties(a.code, { ...request, country: a.country });
 				return deprecated ? legacyDistrictResult(result) : result;
 			}
 		);
@@ -230,78 +216,72 @@ export function buildServer(key: string | null, transport: Transport, options: {
 				code: z.string().describe('County code or name, e.g. 37081, guilford county'),
 				country: countryOpt,
 				state: z.string().optional().describe('ADM1 code or name to disambiguate, e.g. NC or louisiana'),
-				deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.'),
 			},
 			async (c, a, request) => {
-				const result = await c.county(a.code, { ...request, deep: a.deep, country: a.country, state: a.state });
+				const result = await c.county(a.code, { ...request, country: a.country, state: a.state });
 				return deprecated ? legacyDistrictResult(result) : result;
 			}
 		);
 	}
 	tool(
 		'city',
-		'Resolve a city name to coordinates, timezone and administrative context. Paid plans include demographic and geographic detail automatically. Pass country or state for name ties.',
+		'Resolve a city name to coordinates, timezone and administrative context. Paid plans include demographic and geographic detail automatically. For ambiguous names, choose an ID from matches or narrow the lookup by country and state.',
 		{
 			name: z.string().describe('City name, e.g. charlotte'),
 			country: countryOpt,
 			state: z.string().optional().describe('State code to disambiguate, e.g. NC'),
-			...cityScope, ...cityResourceResponse, aliases: cityAliases, ambiguity: cityAmbiguity,
-			deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.'),
+			...cityScope, aliases: cityAliases,
 		},
-		(c, a, request) => c.city(a.name, { ...request, deep: a.deep, country: a.country, state: a.state, type: a.type, grain: a.grain, aliases: a.aliases || undefined, hierarchy: a.hierarchy || undefined, ambiguity: a.ambiguity, romanized: a.romanized || undefined })
+		(c, a, request) => c.city(a.name, { ...request, country: a.country, state: a.state, type: a.type, level: a.level, aliases: a.aliases || undefined })
 	);
 	tool(
 		'city_id',
 		'Resolve a stable city id. Paid plans include the city profile automatically.',
-		{ id: z.string().describe('Stable city id, e.g. city_mb8mbqrkz8zb'), ...cityResourceResponse, hierarchy: cityScope.hierarchy, deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.') },
-		(c, a, request) => c.city.id(a.id, { ...request, deep: a.deep, hierarchy: a.hierarchy || undefined, romanized: a.romanized || undefined })
+		{ id: z.string().describe('Stable city id, e.g. city_mb8mbqrkz8zb') },
+		(c, a, request) => c.city.get(a.id, request)
 	);
 	tool(
 		'city_search',
-		'Search city names. Explicit match uses the spelling search route; numeric/map/timezone/sort filters apply to default prefix search only. Paid plans include the profile inside each returned city automatically.',
+		'Search city names. Explicit match selects spelling search, which includes known aliases automatically. Paid plans include the profile inside each returned city automatically.',
 		{
 			query: z.string().describe('City name query, e.g. char'),
 			match: z.enum(['exact', 'prefix', 'fuzzy']).optional().describe('Explicit matching mode; default prefix. Fuzzy results carry suggestion evidence.'),
 			max_distance: z.union([z.literal(1), z.literal(2)]).optional().describe('Maximum edit distance for fuzzy matching.'),
 			country: countryOpt,
 			state: z.string().optional().describe('State code filter'),
-			...cityScope, aliases: cityAliases, ...cityCollectionFilters, ...cityListResponse,
+			...cityScope, aliases: cityAliases, ...cityCollectionFilters,
 			sort: citySort(['relevance', 'name', 'population', 'country', 'elevation']),
-			page: cityPage,
 			limit: z.number().int().min(1).max(50).optional().describe('Max results'),
-			deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.'),
 		},
-		(c, a, request) => c.city.search(a.query, { ...request, deep: a.deep, country: a.country, state: a.state, limit: a.limit, match: a.match, maxDistance: a.max_distance, type: a.type, grain: a.grain, aliases: a.aliases || undefined, hierarchy: a.hierarchy || undefined, ...cityCollectionArguments(a) })
+		(c, a, request) => c.city.search(a.query, { ...request, country: a.country, state: a.state, limit: a.limit, match: a.match, maxDistance: a.max_distance, type: a.type, level: a.level, aliases: a.match || a.max_distance ? undefined : a.aliases || undefined, ...cityCollectionArguments(a) })
 	);
-	tool('city_nearest', 'Find the nearest eligible stored city center within 2,000 km, with distance. Country/state/type/grain constrain candidates; this does not determine which municipality contains the point. Paid plans automatically include the profile and reviewed observation date/basis when known.', { lat, lon, country: countryOpt, state: z.string().optional().describe('State code filter'), ...cityScope, ...cityResourceResponse, deep }, (c, a, request) =>
-		c.city.nearest(a.lat, a.lon, { ...request, deep: a.deep, country: a.country, state: a.state, type: a.type, grain: a.grain, hierarchy: a.hierarchy || undefined, romanized: a.romanized || undefined })
+	tool('city_nearest', 'Find the nearest eligible stored city center within 2,000 km, with distance. Country/state/type/level constrain candidates; this does not determine which municipality contains the point. Paid plans automatically include the profile and reviewed observation date/basis when known.', { lat, lon, country: countryOpt, state: z.string().optional().describe('State code filter'), ...cityScope }, (c, a, request) =>
+		c.city.nearest(a.lat, a.lon, { ...request, country: a.country, state: a.state, type: a.type, level: a.level })
 	);
 	tool(
 		'city_nearby',
-		'Find nearby cities with distances. Paid plans include the profile inside each returned city automatically.',
+		'Find cities near a name or a selected City ID. Read distances and the next path. Paid plans include the profile inside each returned city automatically.',
 		{
-			name: z.string().describe('Anchor city name, e.g. denver'),
+			name: z.string().min(1).optional().describe('Anchor city name, e.g. Denver'),
+			id: cityRelationId.optional(),
 			country: countryOpt,
 			state: z.string().optional().describe('State code to disambiguate the anchor'),
-			...cityScope, aliases: cityAliases, ambiguity: cityAmbiguity, ...cityCollectionFilters, ...cityListResponse,
+			...cityScope, aliases: cityAliases, ...cityCollectionFilters,
 			sort: citySort(['distance', 'name', 'population', 'country', 'elevation']),
-			page: cityPage,
 			radius: z.number().positive().optional().describe('Search radius, default 40 km'),
 			unit: z.enum(['km', 'mi']).optional().describe('Radius unit, default km'),
 			limit: z.number().int().min(1).max(50).optional().describe('Max results, default 10'),
-			deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.'),
 		},
-		(c, a, request) =>
-			c.city.nearby(a.name, {
-				...request, ...cityCollectionArguments(a),
-				deep: a.deep,
-				country: a.country,
-				state: a.state,
-				type: a.type, grain: a.grain, aliases: a.aliases || undefined, hierarchy: a.hierarchy || undefined, ambiguity: a.ambiguity,
-				radius: a.radius,
-				unit: a.unit,
-				limit: a.limit,
-			})
+		(c, a, request) => {
+			const options = { ...request, ...cityCollectionArguments(a), type: a.type, level: a.level,
+				radius: a.radius, unit: a.unit, limit: a.limit };
+			return a.id
+				? c.city.nearby({ id: a.id }, options)
+				: c.city.nearby(a.name!, { ...options, country: a.country, state: a.state, aliases: a.aliases || undefined });
+		},
+		schema => schema.refine(a => (a.name === undefined) !== (a.id === undefined), { message: 'Choose one anchor, name or id.' })
+			.refine(a => !a.id || (a.country === undefined && a.state === undefined && a.aliases === undefined),
+				{ message: 'Country, state and aliases select a named anchor. Use countries to filter nearby results.' })
 	);
 
 	tool(
@@ -309,47 +289,42 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		'Browse the stored City catalog with filters, stable sorting and opaque cursor paging. Coverage remains curated, not worldwide. Paid plans automatically include the profile detail within each record.',
 		{
 			country: countryOpt, state: z.string().optional().describe('State code filter'),
-			...cityScope, ...cityCollectionFilters, ...cityListResponse,
+			...cityScope, ...cityCollectionFilters,
 			sort: citySort(['name', 'population', 'country', 'elevation']),
 			limit: z.number().int().min(1).max(50).optional().describe('Max results per page'),
-			deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.'),
 		},
-		(c, a, request) => c.city.list({ ...request, ...cityCollectionArguments(a), country: a.country, state: a.state, type: a.type, grain: a.grain, hierarchy: a.hierarchy || undefined, limit: a.limit, deep: a.deep })
+		(c, a, request) => c.city.list({ ...request, ...cityCollectionArguments(a), country: a.country, state: a.state, type: a.type, level: a.level, limit: a.limit })
 	);
 	tool(
 		'city_nearby_coordinates',
 		'List stored city centers near arbitrary coordinates, with radius, collection filters and cursor paging. The point and distances do not infer municipality containment. Paid plans automatically include the profile detail within each record.',
 		{
 			lat, lon, country: countryOpt, state: z.string().optional().describe('State code filter for returned neighbors'),
-			...cityScope, ...cityCollectionFilters, ...cityListResponse,
+			...cityScope, ...cityCollectionFilters,
 			radius: z.number().positive().optional().describe('Search radius, default 40 km'),
 			unit: z.enum(['km', 'mi']).optional().describe('Radius unit, default km'),
 			sort: citySort(['distance', 'name', 'population', 'country', 'elevation']),
 			limit: z.number().int().min(1).max(50).optional().describe('Max results per page'),
-			deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.'),
 		},
-		(c, a, request) => c.city.nearbyCoordinates(a.lat, a.lon, { ...request, ...cityCollectionArguments(a), country: a.country, state: a.state, type: a.type, grain: a.grain, hierarchy: a.hierarchy || undefined, radius: a.radius, unit: a.unit, limit: a.limit, deep: a.deep })
+		(c, a, request) => c.city.nearbyCoordinates(a.lat, a.lon, { ...request, ...cityCollectionArguments(a), country: a.country, state: a.state, type: a.type, level: a.level, radius: a.radius, unit: a.unit, limit: a.limit })
 	);
 
-	const cityRelationId = z.string().regex(/^city_[23456789abcdefghjkmnpqrstuvwxyz]{12}$/).describe('Stable City id selected from a lookup or search.');
-	const cityRelationOptions = { id: cityRelationId, romanized: cityRomanized, hierarchy: cityScope.hierarchy, deep,
+	const cityRelationOptions = { id: cityRelationId,
 		limit: z.number().int().min(1).max(50).optional().describe('Maximum records per page.'),
 		cursor: cityCollectionFilters.cursor };
-	tool('city_children', 'List reviewed immediate children of a City id. Returns a canonical list with coverage:partial. It does not infer missing relationships.', cityRelationOptions, (c, a, request) => c.city.children(a.id, { ...request, romanized: a.romanized || undefined, limit: a.limit, cursor: a.cursor, hierarchy: a.hierarchy || undefined, deep: a.deep }));
-	tool('city_ancestors', 'Follow reviewed parents of a City id, immediate parent first. Returns a canonical list with coverage:partial; an empty list does not prove the city has no administrative parent.', { id: cityRelationId, romanized: cityRomanized, hierarchy: cityScope.hierarchy, deep }, (c, a, request) => c.city.ancestors(a.id, { ...request, romanized: a.romanized || undefined, hierarchy: a.hierarchy || undefined, deep: a.deep }));
-	tool('city_siblings', 'List reviewed places sharing the selected City id’s immediate parent. Returns a canonical list with parent_id and coverage:partial.', cityRelationOptions, (c, a, request) => c.city.siblings(a.id, { ...request, romanized: a.romanized || undefined, limit: a.limit, cursor: a.cursor, hierarchy: a.hierarchy || undefined, deep: a.deep }));
+	tool('city_children', 'List reviewed immediate children of a City id. Returns a canonical list with partial coverage. It does not infer missing relationships.', cityRelationOptions, (c, a, request) => c.city.children(a.id, { ...request, limit: a.limit, cursor: a.cursor }));
+	tool('city_ancestors', 'Follow reviewed parents of a City id, immediate parent first. Returns a canonical list with partial coverage; an empty list does not prove the city has no administrative parent.', { id: cityRelationId }, (c, a, request) => c.city.ancestors(a.id, request));
+	tool('city_siblings', 'List reviewed places sharing the selected City id’s immediate parent. Returns a canonical list with parent_id and partial coverage.', cityRelationOptions, (c, a, request) => c.city.siblings(a.id, { ...request, limit: a.limit, cursor: a.cursor }));
 	tool('city_distance', 'Great-circle kilometers and miles between two stored City centers. Unknown coordinates return null; this is not travel distance or boundary containment.', { from: cityRelationId, to: cityRelationId }, (c, a, request) => c.city.distance(a.from, a.to, request));
-
 
 	tool(
 		'postal',
-		'Resolve a postal code to its place, coordinates and timezone. Australian core localities lists suburb choices with city, state and state_name. Null or missing means unknown, and [] means no eligible choices in the reviewed reference. A single choice can coexist with city null, so do not infer a city or a user selection. These are geographic choices, not mailing-address verification. Paid plans include area, elevation, population, currency, grouped tax references, neighbors and metro associations automatically. property_tax is a nullable area statistic with annual_median in the response currency: median annual tax payable on owner-occupied homes. It is not a rate or property bill. Unsupported, missing and censored estimates are null. Tax rates are percentages and alternative geographic references, not additive.',
+		'Resolve a postal code to its place, coordinates and timezone. A 409 ambiguous_postal response includes countries. Repeat the lookup with the selected country. Australian localities lists suburb choices with city, state and state_name. Null or missing means unknown, and [] means no eligible choices in the reviewed reference. A single choice can coexist with city null, so do not infer a city or a user selection. These are geographic choices, not mailing-address verification. Paid plans include area, elevation, population, currency, grouped tax references, neighbors and metro associations automatically. property_tax is a nullable area statistic with annual_median in the response currency: median annual tax payable on owner-occupied homes. It is not a rate or property bill. Unsupported, missing and censored estimates are null. Tax rates are percentages and alternative geographic references, not additive.',
 		{
 			code: z.string().describe('Postal or ZIP code, e.g. SW1A 1AA, 28202'),
 			country: countryOpt,
-			deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.'),
 		},
-		(c, a, request) => c.postal(a.code, { ...request, deep: a.deep, country: a.country })
+		(c, a, request) => c.postal(a.code, { ...request, country: a.country })
 	);
 	tool(
 		'postal_nearby',
@@ -359,9 +334,8 @@ export function buildServer(key: string | null, transport: Transport, options: {
 			country: countryOpt,
 			radius: z.number().positive().optional().describe('Search radius'),
 			unit: z.enum(['km', 'mi']).optional().describe('Radius unit, default km'),
-			deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.'),
 		},
-		(c, a, request) => c.postal.nearby(a.code, { ...request, deep: a.deep, country: a.country, radius: a.radius, unit: a.unit })
+		(c, a, request) => c.postal.nearby(a.code, { ...request, country: a.country, radius: a.radius, unit: a.unit })
 	);
 	tool(
 		'postal_distance',
@@ -370,19 +344,17 @@ export function buildServer(key: string | null, transport: Transport, options: {
 			from: z.string().describe('First postal code'),
 			to: z.string().describe('Second postal code'),
 			country: countryOpt,
-			deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.'),
 		},
-		(c, a, request) => c.postal.distance(a.from, a.to, { ...request, deep: a.deep, country: a.country })
+		(c, a, request) => c.postal.distance(a.from, a.to, { ...request, country: a.country })
 	);
 	tool(
 		'address',
-		'Look up a US or French street address: house number, street, unit, city, state, postal code and registration status. Registration does not establish deliverability or verify an apartment. On supported US results, optional Deep includes electoral code, name and Congress number on paid plans; existing accounts retain their current Deep access.',
+		'Look up a US or French street address: house number, street, unit, city, state, postal code and registration status. Registration does not establish deliverability or verify an apartment. On supported US results, electoral includes the district code, name and Congress number on eligible plans; existing account access applies.',
 		{
 			address: z.string().describe('Street address, e.g. 1600 Pennsylvania Ave NW, Washington, DC 20500'),
 			country: z.string().optional().describe('Country: US or FR. Use FR or a written France suffix for France. Defaults to US.'),
-			deep,
 		},
-		(c, a, request) => c.address(a.address, { ...request, country: a.country, deep: a.deep })
+		(c, a, request) => c.address(a.address, { ...request, country: a.country })
 	);
 	tool(
 		'address_search',
@@ -398,24 +370,14 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		(c, a, request) => c.address.search(a.query, { ...request, country: a.country, postal: a.postal, city: a.city, state: a.state, ip: a.ip })
 	);
 	tool(
-		'company',
-		'Parse a company number and its registered identity, status and address. Paid deep adds business activity and associated identifiers. Geography lookups are separate calls.',
-		{
-			number: z.string().describe('Company registration number, e.g. 552100554 with country FR'),
-			country: countryOpt,
-			deep,
-		},
-		(c, a, request) => c.company(a.number, { ...request, country: a.country, deep: a.deep })
-	);
-	tool(
 		'company_id',
-		'Look up a company directory profile by its stable co_ ID. Paid plans automatically include available legal details, identifiers, industry, business description, logo, other domains, social profiles, public business contacts, founding precision and reported employees. Employee counts retain their measurement date, organization scope and measurement basis. Reported counts may be rounded. Unavailable details are omitted; source evidence stays internal. A website claim is not legal ownership proof. National registration numbers use company.',
-		{ id: z.string().min(1).describe('Stable company directory ID returned by company_search'), deep },
-		(c, a, request) => c.company.id(a.id, { ...request, deep: a.deep })
+		'Look up a company directory profile by its stable co_ ID. Paid plans automatically include available legal details, identifiers, industry, business description, logo, other domains, social profiles, public business contacts, founding year and reported employees. Employee counts retain their measurement date, organization scope and measurement basis. Reported counts may be rounded. Unavailable details are omitted; source evidence stays internal. A website claim is not legal ownership proof. Search national registration numbers with company_search and identifier.',
+		{ id: z.string().min(1).describe('Stable company directory ID returned by company_search') },
+		(c, a, request) => c.company.get(a.id, request)
 	);
 	tool(
 		'company_search',
-		'Find company directory candidates using at most one of query, domain, ticker or identifier, or discover by country, an exact industry pair. Returns companies and an opaque next cursor without choosing a match. Deep belongs to each result. Keep the same selector, filters and limit when sending cursor. Empty listings do not establish private ownership.',
+		'Find company directory candidates using at most one of query, domain, ticker or identifier, or discover by country, an exact industry pair. Returns companies and a nullable next request path without choosing a match. Eligible profile fields appear on each result. Keep the same selector, filters and limit when sending cursor. Empty listings do not establish private ownership.',
 		{
 			query: z.string().min(1).optional().describe('Company name search, sent as q'),
 			domain: z.string().min(1).optional().describe('Company website domain or URL'),
@@ -427,10 +389,9 @@ export function buildServer(key: string | null, transport: Transport, options: {
 			exchange: z.string().optional().describe('Exchange filter for ticker searches'),
 			authority: z.string().optional().describe('Issuing authority filter for identifier searches'),
 			limit: z.number().int().min(1).max(50).optional().describe('Maximum candidates on this page, from 1 to 50'),
-			cursor: z.string().optional().describe('Opaque next cursor returned by the same search'),
-			deep,
+			cursor: z.string().optional().describe('The cursor query value from the returned next path. Repeat the original search filters.'),
 		},
-		(c, a, request) => c.company.search({ ...request, query: a.query, domain: a.domain, ticker: a.ticker, identifier: a.identifier, country: a.country, industry: a.industry, industry_type: a.industry_type, exchange: a.exchange, authority: a.authority, limit: a.limit, cursor: a.cursor, deep: a.deep }),
+		(c, a, request) => c.company.search({ ...request, query: a.query, domain: a.domain, ticker: a.ticker, identifier: a.identifier, country: a.country, industry: a.industry, industry_type: a.industry_type, exchange: a.exchange, authority: a.authority, limit: a.limit, cursor: a.cursor }),
 		(schema) => schema
 			.refine(args => (args.industry === undefined) === (args.industry_type === undefined), { message: 'Supply industry and industry_type together.' })
 			.refine(args => {
@@ -441,9 +402,9 @@ export function buildServer(key: string | null, transport: Transport, options: {
 
 	tool(
 		'point',
-		'Locate coordinates in their country, state, district and actual IANA timezone. Paid plans automatically include terrain and a compact nearest-city summary with its ID and distance; existing accounts retain their current Deep access. The timezone ID stays in core. Nearest city is null when none is within 200 km.',
-		{ lat, lon, deep },
-		(c, a, request) => c.point(a.lat, a.lon, { ...request, deep: a.deep })
+		'Locate coordinates in their country, state, district and actual IANA timezone. Paid plans automatically include terrain and a compact nearest-city summary with its ID and distance; existing account access applies. The timezone ID stays in core. Nearest city is null when none is within 200 km.',
+		{ lat, lon },
+		(c, a, request) => c.point(a.lat, a.lon, request)
 	);
 	tool(
 		'elevation',
@@ -473,17 +434,16 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'weather',
-		'Current weather with observation time and station distance. Paid deep adds specialist current measurements, forecast, alerts, hourly and daily outlook, air quality and optional history. Minute precipitation_rate (mm/h) and precipitation_rate_in (in/h) are rates; history.precipitation and precipitation_in are daily totals. Metric and imperial pairs stay together. A date requires paid deep and adds the past UTC day in history alongside current conditions.',
+		'Current weather with observation time and station distance. Eligible plans include specialist current measurements, forecast, alerts, hourly and daily outlook, air quality and optional history. Minute precipitation_rate (mm/h) and precipitation_rate_in (in/h) are rates; history.precipitation and precipitation_in are daily totals. Metric and imperial pairs stay together. A date requires a paid plan and adds the past UTC day in history alongside current conditions.',
 		{
 			lat,
 			lon,
-			deep,
 			date: z
 				.string()
 				.optional()
-				.describe('A past UTC day, YYYY-MM-DD. Requires paid deep. Adds history alongside current conditions.'),
+				.describe('A past UTC day, YYYY-MM-DD. Requires paid access. Adds history alongside current conditions.'),
 		},
-		(c, a, request) => c.weather(a.lat, a.lon, { ...request, deep: a.deep, date: a.date })
+		(c, a, request) => c.weather(a.lat, a.lon, { ...request, date: a.date })
 	);
 
 	tool('email_verify', 'Run an explicit metered mailbox check. Returns the complete result, including nullable deliverable, catchall, status and reason. No automatic retries by default. App keys are not allowed. A suggested first name is not verified identity.', { email: z.string().describe('Email address to verify') }, (c, a, request) => c.email.verify(a.email, request));
@@ -492,30 +452,28 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	tool(
 		'email',
 		'Validate an email address: syntax, domain, mail routing, consumer mailbox, disposable, role, reserved domain type and typo suggestion. Use email_verify for a metered mailbox check and the complete result. The basic email tool does not establish deliverability.',
-		{ email: z.string().describe('Email address to validate'), deep: deep.describe('Deprecated compatibility input. true runs email_verify, a metered check. Use email_verify explicitly.') },
-		(c, a, request) => c.email(a.email, { ...request, deep: a.deep })
+		{ email: z.string().describe('Email address to validate') },
+		(c, a, request) => c.email(a.email, request)
 	);
 
 	tool(
 		'card',
-		'Identify a network and its CDN SVG logo from 2-11 leading digits, including processor-provided BIN/IIN prefixes. Unknown or ambiguous networks return null brand and a generic logo. Optional Deep on paid plans adds the longest recorded prefix, issuer, country, funding type and nullable prepaid status; existing accounts retain their current Deep access. Core identity is independent of issuer coverage. A shorter prefix is broader coverage; missing fields never inherit from a parent row. Partial reference data does not prove card validity, account existence or payment acceptance. Core uses one pooled request on every plan. Optional Deep follows paid-plan or retained-access rules in that same request.',
+		'Identify a network and its CDN SVG logo from 2-11 leading digits, including processor-provided BIN/IIN prefixes. Unknown or ambiguous networks return null brand and a generic logo. Optional Deep on paid plans adds the longest recorded prefix, issuer, country, funding type and nullable prepaid status; existing account access applies. Core identity is independent of issuer coverage. A shorter prefix is broader coverage; missing fields never inherit from a parent row. Partial reference data does not prove card validity, account existence or payment acceptance. Core uses one pooled request on every plan. Optional Deep follows paid-plan or retained-access rules in that same request.',
 		{
 			bin: z.string().max(64, 'Send a prefix only: 2-11 digits.')
 				.regex(/^[ \t\r\n-]*(?:[0-9][ \t\r\n-]*){2,11}$/, 'Send a prefix only: 2-11 digits.')
 				.describe('Processor-provided leading digits as a string, 2-11 ASCII digits. Preserve zeros. Only ASCII space, tab, CR, LF and hyphen separators; at most 64 raw characters. Never send a full card number. Six or more digits enable issuer lookup.'),
-			deep: deep.describe('Include recorded issuer details on paid plans in the same pooled request; existing accounts retain their current Deep access. Omitted by default; locked optional fields are absent. With access, fewer than six digits returns all-null Deep fields.'),
 		},
-		(c, a, request) => c.card(a.bin, { ...request, deep: a.deep })
+		(c, a, request) => c.card(a.bin, request)
 	);
 	tool(
 		'phone',
-		'Parse and validate a phone number with national and international display formats. Paid plans automatically include numbering-plan state and timezone; existing accounts retain their current Deep access. These do not locate a handset.',
+		'Parse and validate a phone number with national and international display formats. Paid plans automatically include numbering-plan state and timezone; existing account access applies. These do not locate a handset.',
 		{
 			number: z.string().describe('Phone number, e.g. +14155552671'),
 			country: iso2('country code for national-format numbers').optional(),
-			deep,
 		},
-		(c, a, request) => c.phone(a.number, { ...request, country: a.country, deep: a.deep })
+		(c, a, request) => c.phone(a.number, { ...request, country: a.country })
 	);
 	tool(
 		'carrier',
@@ -523,9 +481,8 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		{
 			number: z.string().describe('Phone number, e.g. +14155552671'),
 			country: iso2('country code for national-format numbers').optional(),
-			deep: deep.describe('Deprecated compatibility input. The complete metered result is always returned.'),
 		},
-		(c, a, request) => c.carrier(a.number, { ...request, deep: a.deep, country: a.country })
+		(c, a, request) => c.carrier(a.number, { ...request, country: a.country })
 	);
 	tool(
 		'caller',
@@ -538,13 +495,12 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'hlr',
-		'Phone validation, numbering-plan type and formatting, plus status at the last check: live means assigned and connected means reachable at that check. Cached results may be returned. Available roaming and network diagnostics are included in the same HLR lookup unit, including Free allowance units. State and timezone follow Phone plan access. Null is unconfirmed. Does not run Carrier or Caller ID checks.',
+		'Phone validation, numbering-plan type and formatting, plus status at the last check: assigned and reachable are separate observations at the time of the check. Cached results may be returned. Available roaming and network diagnostics are included in the same HLR lookup unit, including Free allowance units. State and timezone follow Phone plan access. Null is unconfirmed. Does not run Carrier or Caller ID checks.',
 		{
 			number: z.string().describe('Phone number, e.g. +447712345678'),
 			country: iso2('country code for national-format numbers').optional(),
-			deep: deep.describe('Deprecated compatibility input. The complete metered result is always returned.'),
 		},
-		(c, a, request) => c.hlr(a.number, { ...request, deep: a.deep, country: a.country })
+		(c, a, request) => c.hlr(a.number, { ...request, country: a.country })
 	);
 	tool(
 		'stack',
@@ -555,12 +511,14 @@ export function buildServer(key: string | null, transport: Transport, options: {
 
 	tool(
 		'domain',
-		'Check whether a domain is registered: available is true for unregistered, false for registered, and null when unknown. Paid plans include available registration dates, registrar, status and DNSSEC automatically. Missing or null DNSSEC is unknown, while false means unsigned. Use dns for DNS records and mx for mail routing.',
-		{ domain: z.string().describe('Domain name, e.g. example.com'), deep: deep.describe('Include registration details on a paid plan.') },
-		(c, a, request) => c.domain(a.domain, { ...request, deep: a.deep })
+		'Check whether a domain is registered: registered is true for a registry record, false for confirmed absence, and null when unknown. Paid plans include available registration dates, registrar, status and DNSSEC automatically. Missing or null DNSSEC is unknown, while false means unsigned. Use dns for DNS records and mx for mail routing.',
+		{ domain: z.string().describe('Domain name, e.g. example.com') },
+		(c, a, request) => c.domain(a.domain, request)
 	);
-	tool('asn', 'Network name and country for an autonomous system number.', { asn: z.string().describe('Autonomous system number, such as AS13335 or 13335') }, (c, a, request) =>
-		c.asn(a.asn, request)
+	tool('asn', 'Network name and country for an autonomous system number.', {
+		asn: z.union([z.number().int().min(1).max(4294967295), z.string()]).describe('Autonomous system number, such as 13335 or "AS13335".'),
+	}, (c, a, request) =>
+		c.asn(String(a.asn), request)
 	);
 
 	tool(
@@ -578,15 +536,15 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'useragent',
-		'Parse a User-Agent string: browser, OS, device, bot detection.',
-		{ ua: z.string().describe('The User-Agent string to parse'), deep },
-		(c, a, request) => c.useragent(a.ua, { ...request, deep: a.deep })
+		'Read client, device, os and automation signals from a User-Agent string.',
+		{ ua: z.string().describe('The User-Agent string to parse') },
+		(c, a, request) => c.useragent(a.ua, request)
 	);
 	tool(
 		'industry',
 		'Look up a US NAICS 2022 code, title and parent hierarchy. Paid plans include definition, children and exclusions automatically.',
-		{ code: z.string().describe('NAICS code, e.g. 541511 or sector range 31-33'), deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.') },
-		(c, a, request) => c.industry(a.code, { ...request, deep: a.deep })
+		{ code: z.string().describe('NAICS code, e.g. 541511 or sector range 31-33') },
+		(c, a, request) => c.industry(a.code, request)
 	);
 	tool(
 		'industry_search',
@@ -594,15 +552,14 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		{
 			query: z.string().min(1).max(100).describe('Industry keywords, e.g. coffee shop'),
 			limit: z.number().int().min(1).max(50).optional().describe('Maximum results, 1-50. Default 10.'),
-			deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.'),
 		},
-		(c, a, request) => c.industry.search(a.query, { ...request, deep: a.deep, limit: a.limit })
+		(c, a, request) => c.industry.search(a.query, { ...request, limit: a.limit })
 	);
 	tool(
 		'naics',
 		'Compatibility name for industry. Look up a US NAICS 2022 code, title and parent hierarchy. Paid plans include definition, children and exclusions automatically.',
-		{ code: z.string().describe('NAICS code, e.g. 541511 or sector range 31-33'), deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.') },
-		(c, a, request) => c.industry(a.code, { ...request, deep: a.deep })
+		{ code: z.string().describe('NAICS code, e.g. 541511 or sector range 31-33') },
+		(c, a, request) => c.industry(a.code, request)
 	);
 	tool(
 		'naics_search',
@@ -610,30 +567,28 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		{
 			query: z.string().min(1).max(100).describe('Industry keywords, e.g. coffee shop'),
 			limit: z.number().int().min(1).max(50).optional().describe('Maximum results, 1-50. Default 10.'),
-			deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.'),
 		},
-		(c, a, request) => c.industry.search(a.query, { ...request, deep: a.deep, limit: a.limit })
+		(c, a, request) => c.industry.search(a.query, { ...request, limit: a.limit })
 	);
 	tool(
 		'language',
 		'Language names, script, writing direction, iso_alpha3 identifier and country associations.',
-		{ code: z.string().describe('Language code, e.g. en, ja, gsw'), deep: deep.describe('All language facts are in Core. This option does not add fields.') },
-		(c, a, request) => c.language(a.code, { ...request, deep: a.deep })
+		{ code: z.string().describe('Language code, e.g. en, ja, gsw') },
+		(c, a, request) => c.language(a.code, request)
 	);
 	tool(
 		'name',
-		'Parse a name into prefix, first, middle, last and suffix. Paid deep adds gender evidence, salutation, short and directory formats, and initials. Country scopes gender evidence. name_locale selects formatting rules. Junk returns valid false.',
+		'Parse a name into prefix, first, middle, last and suffix. Eligible plans include gender evidence, salutation, short and directory formats, and initials. Country scopes gender evidence. name_locale selects formatting rules. Junk returns valid false.',
 		{
 			name: z.string().describe('The name to parse, e.g. Smith, John or BILLY OSHALL'),
 			country: z.string().optional().describe('ISO2 country context for gender, e.g. IT'),
 			name_locale: z.string().min(2).max(64).optional().describe('Name-formatting locale, e.g. en or ja. Defaults to en. Changes formatting only, not parsing or gender evidence.'),
-			deep: deep.describe('Compatibility flag; paid plans include this profile detail automatically.'),
 		},
-		(c, a, request) => c.name(a.name, { ...request, deep: a.deep, country: a.country, name_locale: a.name_locale })
+		(c, a, request) => c.name(a.name, { ...request, country: a.country, name_locale: a.name_locale })
 	);
 	tool(
 		'time',
-		'Current local time, Unix seconds, exact offset and DST. Use an IANA zone, both coordinates, or one explicit IP, city, country, airport, port or address selector. Omit all for UTC. Resolved place lookups include a compact location with the matched identity and coordinates. Ambiguous or missing locations return null clock fields with location candidates; never choose a candidate for the user. to or targets converts one instant. Paid plans automatically include actual wall-time resolution, standard/seasonal offsets and DST-season transitions; existing accounts retain their current Deep access.',
+		'Get the current clock or resolve a datetime in one source zone. Read datetime and unix. With to, read an ordered array of destination clocks. An ambiguous location includes choices; an unresolved source has no clock.',
 		{
 			timezone: z.string().min(1).refine(zone => !['zones', 'help'].includes(zone.trim().toLowerCase()), { message: 'Time source must be an IANA timezone ID. Use time_zones to list IDs.' }).optional().describe('IANA timezone, e.g. America/New_York. Omit for UTC when all source selectors are absent'),
 			lat: lat.optional(),
@@ -646,15 +601,13 @@ export function buildServer(key: string | null, transport: Transport, options: {
 			icao: z.string().regex(/^[A-Za-z]{4}$/).optional().describe('Four-letter ICAO airport identifier.'),
 			unlocode: z.string().regex(/^[A-Za-z]{2} ?[A-Za-z2-9]{3}$/).optional().describe('UN/LOCODE port identifier. Results use the reviewed port reference, not every assigned UN/LOCODE.'),
 			address: z.string().min(1).max(200).refine(value => Boolean(value.trim()), { message: "Time source must not be empty." }).optional().describe('Full address with explicit country. Strict point matches are currently supported for US; ambiguity stays unresolved.'),
-			at: z.string().min(1).optional().describe('ISO 8601 time, default now. With to or targets, a time without a UTC offset is source wall time. Otherwise it is UTC. Include an offset to disambiguate a repeated local time'),
-			disambiguation: z.enum(['compatible', 'earlier', 'later', 'reject']).optional().describe('For offsetless at with to or targets at a clock change. Default compatible chooses the earlier repeated time or advances a skipped time. earlier and later choose the respective instant. For user-entered appointments prefer reject: repeated times return ambiguous_time and skipped times nonexistent_time. Ask for an explicit offset or earlier/later choice. Deep resolution explains a successful choice. Explicit offsets select the instant directly.'),
-			targets: z.array(z.string().trim().min(1).max(64).refine(zone => !zone.includes(','), { message: 'Pass one timezone ID per target.' })).min(1).max(10).optional().describe('Destination IANA IDs, preserving order and duplicates. Use instead of to. All targets share one instant. An unresolved or ambiguous source returns targets null.'),
-			to: z.string().min(1).optional().describe('Destination IANA timezone, e.g. Asia/Tokyo. Returns to.at and to.unix at the same instant'),
-			deep: deep.describe('Compatibility flag; paid plans include profile detail automatically. Existing accounts retain their access; unavailable fields are absent.'),
+			datetime: z.string().min(1).optional().describe('ISO 8601 time, default now. With to, a time without a UTC offset is source wall time. Otherwise it is UTC. Include an offset to disambiguate a repeated local time'),
+			disambiguation: z.enum(['compatible', 'earlier', 'later', 'reject']).optional().describe('For offsetless datetime with to at a clock change. Default compatible chooses the earlier repeated time or advances a skipped time. earlier and later choose the respective instant. For user-entered appointments prefer reject: repeated times return ambiguous_time and skipped times nonexistent_time. Ask for an explicit offset or earlier/later choice. The resolution field explains a successful choice when available. Explicit offsets select the instant directly.'),
+			to: destinations,
 		},
 		(c, a, request) => a.lat !== undefined && a.lon !== undefined
-			? c.time.at(a.lat, a.lon, { ...request, deep: a.deep, at: a.at, to: a.to, targets: a.targets, disambiguation: a.disambiguation })
-			: c.time(a.timezone, { ...request, ip: a.ip, city: a.city, country: a.country, state: a.state, iata: a.iata, icao: a.icao, unlocode: a.unlocode, address: a.address, deep: a.deep, at: a.at, to: a.to, targets: a.targets, disambiguation: a.disambiguation }),
+			? c.time.at(a.lat, a.lon, { ...request, datetime: a.datetime, to: a.to, disambiguation: a.disambiguation })
+			: c.time(a.timezone, { ...request, ip: a.ip, city: a.city, country: a.country, state: a.state, iata: a.iata, icao: a.icao, unlocode: a.unlocode, address: a.address, datetime: a.datetime, to: a.to, disambiguation: a.disambiguation }),
 		(schema) => schema.refine(
 			(a) => {
 				const sources = [a.timezone, a.ip, a.city, a.iata, a.icao, a.unlocode, a.address].filter(value => value !== undefined).length
@@ -664,11 +617,11 @@ export function buildServer(key: string | null, transport: Transport, options: {
 					&& (a.state === undefined || (a.country !== undefined && (a.city !== undefined || a.address !== undefined)));
 			},
 			{ message: 'Pass one Time source. Country/state can narrow city or address; state and address require country.' }
-		).refine(a => a.to === undefined || a.targets === undefined, { message: 'Pass to or targets, not both.' })
+		)
 	);
 	tool(
 		'time_zones',
-		'Search serving IANA timezone identifiers. Filter by country, IANA area, exact offset, abbreviation or DST facts at one instant. Abbreviations return candidate identifiers and never choose a timezone. Empty timezones means no match. Details adds aligned rows and the evaluation instant. One pooled request.',
+		'List matching IANA zones at one datetime. Each zones row contains the identifier, countries, area, offset, abbreviation and DST facts.',
 		{
 			query: z.string().trim().max(64).optional().describe('Identifier search, e.g. New York or Europe. Spaces and underscores match the same way.'),
 			country: z.string().regex(/^[A-Za-z]{2}$/).optional().describe('ISO2 country association, e.g. US.'),
@@ -676,50 +629,46 @@ export function buildServer(key: string | null, transport: Transport, options: {
 			offset: z.string().regex(/^[+-]\d{2}:\d{2}(?::\d{2})?$/).optional().describe('Exact UTC offset at the selected instant, e.g. +05:45 or +00:09:21.'),
 			abbreviation: z.string().min(1).max(64).optional().describe('Timezone abbreviation to find candidates for, e.g. CST. Never infer a unique zone from an abbreviation.'),
 			dst: z.boolean().optional().describe('Whether the rule DST flag is active at the selected instant. Includes negative seasonal adjustments.'),
-			observes_dst: z.boolean().optional().describe('Whether a DST-flagged state occurs during the UTC calendar year containing at.'),
-			at: z.string().min(1).optional().describe('ISO instant for all filters and detailed rows. Default now. Offsetless input means UTC.'),
-			details: z.boolean().optional().describe('Include zones rows with country associations, area, offset, abbreviation and DST facts, plus the common evaluation instant.'),
+			observes_dst: z.boolean().optional().describe('Whether a DST-flagged state occurs during the UTC calendar year containing datetime.'),
+			datetime: z.string().min(1).optional().describe('ISO instant for all filters and detailed rows. Default now. Offsetless input means UTC.'),
 			sort: z.enum(['timezone', 'offset']).optional().describe('Order by identifier (default) or actual UTC offset, then identifier.'),
 		},
-		(c, a, request) => c.time.zones(a.query, { ...request, country: a.country, area: a.area, offset: a.offset, abbreviation: a.abbreviation, dst: a.dst, observes_dst: a.observes_dst, at: a.at, details: a.details, sort: a.sort })
+		(c, a, request) => c.time.zones(a.query, { ...request, country: a.country, area: a.area, offset: a.offset, abbreviation: a.abbreviation, dst: a.dst, observes_dst: a.observes_dst, datetime: a.datetime, sort: a.sort })
 	);
 	tool(
 		'timezone',
-		'Compatibility tool; use time for new integrations. Look up a timezone from an IANA id or from lat and lon. Offset, DST, local time. Pass at for a specific instant. Pass to with another IANA id to convert a time between zones: the response appends at (wall time in the from zone) and to.at (the converted time). Open ocean answers the nautical Etc/GMT zone.',
+		'Look up a clock by IANA zone or coordinates. Pass datetime for a specific instant. With to, each destination has its own datetime and the same Unix instant.',
 		{
 			timezone: z.string().min(1).optional().describe('IANA timezone id, e.g. America/New_York'),
 			lat: lat.optional(),
 			lon: lon.optional(),
-			at: z
+			datetime: z
 				.string()
 				.optional()
 				.describe(
 					'ISO 8601 time, default now. With to and no UTC offset, reads as wall time in the from zone'
 				),
-			to: z
-				.string()
-				.optional()
-				.describe('Convert: the other IANA zone, e.g. Asia/Tokyo. Requires timezone, not lat/lon'),
+			to: destinations,
 		},
 		(c, a, request) => {
 			if (a.lat != null && a.lon != null) {
-				return c.timezone.at(a.lat, a.lon, { ...request, at: a.at });
+				return c.timezone.at(a.lat, a.lon, { ...request, datetime: a.datetime, to: a.to });
 			}
 			if (!a.timezone) {
 				return Promise.reject(new Error('Pass timezone or lat and lon'));
 			}
-			return c.timezone(a.timezone, { ...request, at: a.at, to: a.to });
+			return c.timezone(a.timezone, { ...request, datetime: a.datetime, to: a.to });
 		},
 		(schema) => schema.refine(
 			(a) => a.timezone !== undefined
 				? a.lat === undefined && a.lon === undefined
-				: a.lat !== undefined && a.lon !== undefined && a.to === undefined,
-			{ message: 'Pass either timezone (with optional to), or both lat and lon.' }
+				: a.lat !== undefined && a.lon !== undefined ,
+			{ message: 'Pass either timezone or both lat and lon.' }
 		)
 	);
 	tool(
 		'date',
-		'Parse a date to ISO date, validity and Unix midnight. Ambiguous numeric dates need format. to adds signed days between; omit date for UTC today. Paid plans automatically include calendar details; existing accounts retain their current Deep access.',
+		'Parse a date to ISO date, validity and Unix midnight. Ambiguous numeric dates need format. to adds signed days between; omit date for UTC today. Paid plans automatically include calendar details; existing account access applies.',
 		{
 			date: z
 				.string()
@@ -734,11 +683,10 @@ export function buildServer(key: string | null, transport: Transport, options: {
 				.string()
 				.optional()
 				.describe('Another date. Appends to (normalized ISO) and days (signed days between)'),
-			deep: deep.describe('Compatibility flag; paid plans include profile detail automatically. Existing accounts retain their access; unavailable fields are absent.'),
 		},
 		(c, a, request) => {
-			if (a.date == null) return c.date.today({ ...request, deep: a.deep, to: a.to });
-			return c.date(a.date, { ...request, format: a.format, deep: a.deep, to: a.to });
+			if (a.date == null) return c.date.today({ ...request, to: a.to });
+			return c.date(a.date, { ...request, format: a.format, to: a.to });
 		},
 		(schema) => schema.refine(
 			(a) => a.format === undefined || a.date !== undefined,
@@ -756,19 +704,19 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'holiday_date',
-		'Whether a specific date is a holiday or observance in a country. holiday is null when it is not.',
+		'List holidays and observances on one date. Read holidays as an array, including when empty.',
 		{ country: iso2('country code'), date: z.string().describe('Date as YYYY-MM-DD') },
 		(c, a, request) => c.holiday.date(a.country, a.date, request)
 	);
 	tool(
 		'emoji',
-		'Resolve an emoji character, shortcode, name or codepoint sequence. Paid plans automatically include encoding, keywords, tone relationships and artwork; existing accounts retain their current Deep access. Artwork is keyed by style: artwork.openmoji.svg and artwork.openmoji.png["72"].',
-		{ emoji: z.string().describe('Emoji input, e.g. rocket, :rocket:, 🚀 or U+1F680'), shortcode_source: z.enum(['cldr', 'github', 'slack', 'discord']).optional().describe('Resolve the shortcode within this source.'), deep: deep.describe('Compatibility flag; paid plans include profile detail automatically. Existing accounts retain their access; unavailable fields are absent.') },
-		(c, a, request) => c.emoji(a.emoji, { ...request, deep: a.deep, shortcodeSource: a.shortcode_source })
+		'Resolve an emoji character, shortcode, name or codepoint sequence. Paid plans automatically include encoding, keywords, tone relationships and artwork; existing account access applies. Artwork is keyed by style: artwork.openmoji.svg and artwork.openmoji.png["72"].',
+		{ emoji: z.string().describe('Emoji input, e.g. rocket, :rocket:, 🚀 or U+1F680'), shortcode_source: z.enum(['cldr', 'github', 'slack', 'discord']).optional().describe('Resolve the shortcode within this source.') },
+		(c, a, request) => c.emoji(a.emoji, { ...request, shortcodeSource: a.shortcode_source })
 	);
 	tool(
 		'emoji_search',
-		'Search emoji by keyword with optional catalog filters. Explicit offset or filters return total and next_offset. Deep belongs to each result.',
+		'Search emoji by keyword with optional catalog filters. The response includes total and a nullable next request path. Eligible profile fields appear on each result.',
 		{
 			query: z.string().describe('Search keyword, e.g. fire'),
 			...emojiFilters,
@@ -777,13 +725,13 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'emoji_browse',
-		'Browse the emoji catalog by category, subcategory or Emoji release. Returns total and next_offset for pagination; omit a search query.',
+		'Browse the emoji catalog by category, subcategory or Emoji release. Returns total and a nullable next request path; omit a search query.',
 		emojiFilters,
 		(c, a, request) => c.emoji.browse({ ...request, ...a, maxVersion: a.max_version, includeSkinTones: a.include_skin_tones })
 	);
 	tool(
 		'emoji_catalog',
-		'Get the JSON catalog download URL. Download it with your API key; the catalog carries inventory and required notices. This tool makes no API request.',
+		`Get the JSON catalog download URL. Fetch it with your API key and X-API-Version: ${API_VERSION}. The catalog includes inventory and required notices. This tool makes no API request.`,
 		{ category: emojiFilters.category, subcategory: emojiFilters.subcategory, version: emojiFilters.version, max_version: emojiFilters.max_version, include_skin_tones: emojiFilters.include_skin_tones,
 		},
 		async (c, a, request) => {
@@ -801,18 +749,18 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	tool(
 		'emoji_parse',
 		'Extract complete Unicode emoji sequences from text. Results group repeated emoji in first-occurrence order, and positions use UTF-16 code units with an exclusive end. GET sends URL-encoded text; long or URL-incompatible text uses the supported POST body.',
-		{ text: z.string().max(16000).describe('Text to inspect for native Unicode emoji, up to 16000 UTF-16 code units.'), deep: deep.describe('Compatibility flag; paid plans include reference detail inside each result automatically.') },
-		(c, a, request) => c.emoji.parse(a.text, { ...request, deep: a.deep })
+		{ text: z.string().max(16000).describe('Text to inspect for native Unicode emoji, up to 16000 UTF-16 code units.') },
+		(c, a, request) => c.emoji.parse(a.text, request)
 	);
-	tool('emoji_convert', 'Convert Unicode emoji to a named shortcode preset or decode that preset. Unknown, unavailable and ambiguous inputs remain literal with reasons and original UTF-16 offsets. GET sends URL-encoded text; long or URL-incompatible text uses the supported POST body.',
-		{text:z.string().max(16000),direction:z.enum(['to_shortcodes','to_emoji']),shortcode_source:z.enum(['cldr','github','slack','discord'])},
+	tool('emoji_convert', 'Convert between Unicode emoji and shortcodes. This tool supplies CLDR by default. Unknown, unavailable and ambiguous inputs remain literal with reasons and original UTF-16 offsets. GET sends URL-encoded text; long or URL-incompatible text uses the supported POST body.',
+		{text:z.string().max(16000),direction:z.enum(['to_shortcodes','to_emoji']),shortcode_source:z.enum(['cldr','github','slack','discord']).optional().describe('Shortcode dictionary. Defaults to CLDR.')},
 		(c,a,request)=>c.emoji.convert(a.text,{...request,direction:a.direction,shortcodeSource:a.shortcode_source}));
 
 tool(
 		'currency',
 		'Currency name, symbols, decimal places and iso_numeric identifier. Paid plans include plural name and using countries automatically.',
-		{ code: z.string().describe('ISO 4217 code, e.g. USD'), deep: deep.describe('Compatibility option; Currency already includes its complete reference on every plan.') },
-		(c, a, request) => c.currency(a.code, { ...request, deep: a.deep })
+		{ code: z.string().describe('ISO 4217 code, e.g. USD') },
+		(c, a, request) => c.currency(a.code, request)
 	);
 tool(
 		'currency_rate',

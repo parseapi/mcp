@@ -2,10 +2,8 @@
   {
     "name": "company_id",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
-        "deep": {
-          "type": "boolean"
-        },
         "id": {
           "minLength": 1,
           "type": "string"
@@ -20,6 +18,7 @@
   {
     "name": "company_search",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "authority": {
           "type": "string"
@@ -30,9 +29,6 @@
         },
         "cursor": {
           "type": "string"
-        },
-        "deep": {
-          "type": "boolean"
         },
         "domain": {
           "minLength": 1,

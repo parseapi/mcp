@@ -7,13 +7,13 @@ for (const transport of ['stdio', 'http']) for (const mode of ['full', 'compact'
     let answer, calls = 0;
     t.mock.method(globalThis, 'fetch', async input => {
       calls++; const url = new URL(String(input));
-      assert.equal(url.pathname, '/domain/example.com'); assert.equal(url.search, '?deep=true');
+      assert.equal(url.pathname, '/domain/example.com'); assert.equal(url.search, '');
       return Response.json(answer);
     });
     const rpc = await connect('fixture', transport, { mode }); t.after(() => rpc.close());
-    for (const available of [null, false, true]) for (const signing of [{}, { dnssec: null }, { dnssec: false }, { dnssec: true }]) {
-      answer = { domain: 'example.com', available, deep: available === null ? {} : { registration: available ? { registered: false } : { registered: true, ...signing } } };
-      const args = { domain: 'example.com', deep: true };
+    for (const registered of [null, false, true]) for (const signing of [{}, { dnssec: null }, { dnssec: false }, { dnssec: true }]) {
+      answer = { domain: 'example.com', registered, ...(registered === true ? { registration: signing } : {}) };
+      const args = { domain: 'example.com' };
       const previous = calls;
       const response = mode === 'compact' ? await rpc.call('lookup', { operation: 'domain', arguments: args }) : await rpc.call('domain', args);
       assert.deepEqual(body(response), answer); assert.equal(calls, previous + 1);

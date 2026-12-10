@@ -18,7 +18,7 @@ or model token savings. The negative answers in `reference.mjs` exercise common
 mistakes through the automated grader tests.
 
 Eight fixed scenarios cover core Email versus a mailbox check, an incomplete
-check, empty MX results, a DNS outage, unknown Domain availability, Country zero
+check, empty MX results, a DNS outage, unknown Domain registration, Country zero
 with an unknown population period, and locked Country detail. Fixtures are
 synthetic and deliberately small. They are not live facts or billing quotes.
 

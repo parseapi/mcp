@@ -35,18 +35,19 @@ test('full and compact directory search reject invalid selectors and discovery f
 	}
 });
 
-test('directory ID and search preserve optional deep, future codes, unknown fields and empty results', async t => {
+test('directory ID and search preserve profile fields, future codes, unknown fields and empty results', async t => {
 	let value = profile;
 	const { rpc, calls } = await setup(t, { fetch: () => response(value) });
-	const deep = { description: null, logo: null, socials: [], founded: { value: '1998', precision: 'future-precision' }, sources: [{ type: 'future-source', url: 'https://example.com/', fields: ['future-field'], observed_at: '2026-09-23T00:00:00Z', updated_at: null }], future: true };
-	for (const extra of [{}, {}, { legal_name: 'Prior legal name' }, { description: null, socials: null, founded: null, sources: null }, { deep, future: 'new' }]) {
-		value = { ...profile, ...extra }; assert.deepEqual(body(await rpc.call('company_id', { id, deep: true })), value);
-		value = { companies: [{ ...value, match: { field: 'future-field', value: null, future: true } }], next: 'opaque', future: [] };
-		assert.deepEqual(body(await rpc.call('company_search', { query: 'Cloudflare', deep: true })), value);
+	const details = { description: null, logo: null, social_profiles: [], founded: 1998, future: true };
+	for (const extra of [{}, { legal_name: 'Prior legal name' }, { description: null, founded: null }, details]) {
+		value = { ...profile, ...extra }; assert.deepEqual(body(await rpc.call('company_id', { id })), value);
+		value = { companies: [{ ...value, match: { field: 'future-field', value: null, future: true } }], next: '/company?q=Cloudflare&cursor=opaque', future: [] };
+		assert.deepEqual(body(await rpc.call('company_search', { query: 'Cloudflare' })), value);
 	}
 	value = { companies: [], next: null }; assert.deepEqual(body(await rpc.call('company_search', { domain: 'unknown.example.com' })), value);
-	await rpc.call('company_id', { id, lang: 'fr' });
-	assert.equal(calls.at(-1).url.searchParams.has('lang'), false);
+	const before = calls.length;
+	assert.equal((await rpc.call('company_id', { id, lang: 'fr' })).result.isError, true);
+	assert.equal(calls.length, before);
 });
 
 test('directory API errors remain structured and ordinary transient failures retain retries', async t => {
@@ -72,16 +73,16 @@ test('full and compact Company tools preserve dated employees without inferring 
 		let value;
 		const { rpc, calls } = await setup(t, { mode, fetch: () => response(value) });
 		const invoke = (name, args) => mode === 'full' ? rpc.call(name, args) : rpc.call('lookup', { operation: name, arguments: args });
-		for (const deep of [
+		for (const details of [
 			{}, { employees: null },
 			{ employees: { count: 0, as_of: '2025-12-31', scope: 'legal_entity', method: 'reported', approximate: false } },
 			{ employees: { count: 12500, as_of: '2026-06-30', scope: 'consolidated_group', method: 'reported', approximate: true } },
 			{ employees: { count: 7, as_of: '2026-01-15', scope: 'future_scope', method: 'future_method', approximate: false, future: null } },
 		]) {
-			value = { ...profile, deep };
-			assert.deepEqual(body(await invoke('company_id', { id, deep: true })), value);
+			value = { ...profile, ...details };
+			assert.deepEqual(body(await invoke('company_id', { id })), value);
 			value = { companies: [{ ...value, match: { field: 'name', value: profile.name } }], next: null };
-			assert.deepEqual(body(await invoke('company_search', { query: profile.name, deep: true })), value);
+			assert.deepEqual(body(await invoke('company_search', { query: profile.name })), value);
 		}
 		assert.equal(calls.length, 10);
 	});
@@ -90,12 +91,12 @@ test('full and compact Company tools preserve dated employees without inferring 
 
 test('country and exact SIC discovery work in full and compact mode with bound cursor inputs', async t => {
 	for (const mode of ['full', 'compact']) await t.test(mode, async t => {
-		const page = { companies: [{ ...profile, match: { field: 'filters', value: null } }], next: 'opaque+/=' };
+		const page = { companies: [{ ...profile, match: { field: 'filters', value: null } }], next: '/company?country=US&industry=0700&industry_type=sic&limit=2&cursor=opaque%2B%2F%3D' };
 		const { rpc, calls } = await setup(t, { mode, fetch: () => response(page) });
 		const operations = [
 			{ country: 'US' }, { industry: '0700', industry_type: 'sic' },
-			{ country: 'US', industry: '0700', industry_type: 'sic', limit: 2, cursor: page.next, deep: true },
-			{ query: 'Example', country: 'US', industry: '0700', industry_type: 'sic', deep: false },
+			{ country: 'US', industry: '0700', industry_type: 'sic', limit: 2, cursor: new URL(page.next, 'https://api.parseapi.com').searchParams.get('cursor') },
+			{ query: 'Example', country: 'US', industry: '0700', industry_type: 'sic' },
 		];
 		for (const args of operations) {
 			const result = mode === 'full' ? await rpc.call('company_search', args) : await rpc.call('lookup', { operation: 'company_search', arguments: args });
@@ -103,7 +104,7 @@ test('country and exact SIC discovery work in full and compact mode with bound c
 		}
 		assert.deepEqual(calls.map(call => Object.fromEntries(call.url.searchParams)), [
 			{ country: 'US' }, { industry: '0700', industry_type: 'sic' },
-			{ country: 'US', industry: '0700', industry_type: 'sic', limit: '2', cursor: 'opaque+/=', deep: 'true' },
+			{ country: 'US', industry: '0700', industry_type: 'sic', limit: '2', cursor: 'opaque+/=' },
 			{ q: 'Example', country: 'US', industry: '0700', industry_type: 'sic' },
 		]);
 	});
@@ -115,10 +116,10 @@ test('full and compact Company tools preserve registration facts and source attr
   let value; const { rpc, calls } = await setup(t, { mode, fetch: () => response(value) });
   const invoke = (name, args) => mode === 'full' ? rpc.call(name, args) : rpc.call('lookup', { operation: name, arguments: args });
   const registration = {"authority":"RA000599","number":"0001234567","jurisdiction":{"country":"US","state":"CO"},"role":"domestic","legal_form":{"code":"DNC","name":"Domestic Non-profit Corporation"},"status":"Good Standing","formation_date":"2004-02-29","address":{"kind":"principal","line1":"12 Main St.","line2":"Suite 2","city":"Example","state":"CO","postal":"00123-0001","country_raw":"US"},"future":"retained"};
-  for (const deep of [{}, { registrations: null }, { registrations: [] }, { registrations: [registration], sources: [{"type":"business_register","url":"https://data.colorado.gov/Business/Business-Entities-in-Colorado/4ykn-tg5h","fields":["registrations"],"observed_at":"2026-09-23T15:00:52.763514Z","updated_at":null}] }, { registrations: [{ ...registration, role: 'future_role', formation_date: null, address: null }] }]) {
-   value = { ...profile, deep }; assert.deepEqual(body(await invoke('company_id', { id, deep: true })), value);
+  for (const details of [{}, { registrations: null }, { registrations: [] }, { registrations: [registration], sources: [{"type":"business_register","url":"https://data.colorado.gov/Business/Business-Entities-in-Colorado/4ykn-tg5h","fields":["registrations"],"observed_at":"2026-09-23T15:00:52.763514Z","updated_at":null}] }, { registrations: [{ ...registration, role: 'future_role', formation_date: null, address: null }] }]) {
+   value = { ...profile, ...details }; assert.deepEqual(body(await invoke('company_id', { id })), value);
    value = { companies: [{ ...value, match: { field: 'identifier', value: registration.number } }], next: null };
-   assert.deepEqual(body(await invoke('company_search', { identifier: registration.number, authority: registration.authority, deep: true })), value);
+   assert.deepEqual(body(await invoke('company_search', { identifier: registration.number, authority: registration.authority })), value);
   }
   assert.equal(calls.length, 10);
  });

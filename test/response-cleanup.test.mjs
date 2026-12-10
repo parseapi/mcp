@@ -5,9 +5,9 @@ import { body, connect } from './helpers.mjs';
 
 // Captured from ordinary API candidate handlers, without a response preference.
 const cases = [
-  ['timezones', 'time_zones', { query: 'New York', details: true }],
-  ['time', 'time', { iata: 'JFK', at: '2026-10-13T16:00:00Z', deep: true }],
-  ['company-profile', 'company_id', { id: 'co_222222222222', deep: true }],
+  ['timezones', 'time_zones', { query: 'Asia/Tokyo', datetime: '2026-01-01T00:00:00Z' }],
+  ['time', 'time', { iata: 'JFK', datetime: '2026-01-01T00:00:00Z' }],
+  ['company-profile', 'company_id', { id: 'co_222222222222' }],
 ];
 for (const transport of ['stdio', 'http']) for (const mode of ['full', 'compact']) {
   test(`ordinary cleaned payloads pass through ${transport}/${mode}`, async t => {
@@ -16,7 +16,7 @@ for (const transport of ['stdio', 'http']) for (const mode of ['full', 'compact'
     t.mock.method(globalThis, 'fetch', async (_input, init) => {
       requests++;
       const headers = new Headers(init.headers);
-      assert.equal(headers.get('X-API-Version'), '2.2.0');
+      assert.equal(headers.get('X-API-Version'), '2.4.0');
       assert.equal(headers.get('Parse-Response'), null);
       return Response.json(expected);
     });
@@ -39,6 +39,6 @@ test('ordinary discovery describes useful facts without retired source metadata'
   const policy = body(await rpc.call('discover', { operation: 'time' })).operations[0].policy;
   assert.equal(Object.hasOwn(policy.freshness, 'timezone_database_version'), false);
   assert.equal(policy.freshness.cache_control, 'no-store');
-  assert.equal(policy.billing.deep_extra_units, 0);
+  assert.equal(policy.billing.deep_extra_units, undefined);
   assert.equal(requests, 0);
 });

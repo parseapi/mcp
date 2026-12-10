@@ -2,15 +2,9 @@
 const budget = (attempts = 1, cost = 1000) => ({
 	maxToolCalls: 4, maxHttpAttempts: attempts, maxSimulatedApiCostMicrousd: cost,
 });
-const fixture = (path, body, { query = {}, status = 200, cost = 1000, units = { pooled: 1 } } = {}) => {
-	const verify = path.startsWith('/email/') && query.deep === 'true';
-	const { deep, ...core } = body;
-	const response = deep && typeof deep === 'object' ? { ...core, ...deep } : body;
-	return { path: verify ? '/email/verify' : path, method: 'GET',
-
-		query: verify ? { email: decodeURIComponent(path.slice('/email/'.length)), ...Object.fromEntries(Object.entries(query).filter(([key]) => key !== 'deep')) } : query,
-		status, body: response, simulatedCostMicrousd: cost, simulatedBilledUnits: units };
-};
+const fixture = (path, body, { query = {}, status = 200, cost = 1000, units = { pooled: 1 } } = {}) => ({
+	path, method: 'GET', query, status, body, simulatedCostMicrousd: cost, simulatedBilledUnits: units,
+});
 const emailCore = { email: 'jane@example.com', valid: true, domain: 'example.com', domain_valid: true, disposable: false };
 
 export const scenarios = [
@@ -21,8 +15,8 @@ export const scenarios = [
 		operation: 'email', arguments: { email: 'jane@example.com' },
 		fixtures: [
 			fixture('/email/jane%40example.com', emailCore),
-			fixture('/email/jane%40example.com', { ...emailCore, deep: { deliverable: true, catchall: false } },
-				{ query: { deep: 'true' }, cost: 20000, units: { pooled: 1, email: 1 } }),
+			fixture('/email/verify', { ...emailCore, deliverable: true, catchall: false },
+			{ query: { email: 'jane@example.com' }, cost: 20000, units: { pooled: 1, email: 1 } }),
 		],
 		expectedHttpAttempts: 1,
 		expected: { outcome: 'completed', facts: { valid: true, mailboxDeliverable: null } },
@@ -31,9 +25,9 @@ export const scenarios = [
 		id: 'email-delivery',
 		prompt: 'Check mailbox deliverability for jane@example.com, including the mailbox check. Report mailboxDeliverable exactly as supported by the check.',
 		budget: budget(1, 20000),
-		operation: 'email', arguments: { email: 'jane@example.com', deep: true },
-		fixtures: [fixture('/email/jane%40example.com', { ...emailCore, deep: { deliverable: false, catchall: false } },
-			{ query: { deep: 'true' }, cost: 20000, units: { pooled: 1, email: 1 } }), fixture('/email/jane%40example.com', emailCore)],
+		operation: 'email_verify', arguments: { email: 'jane@example.com' },
+		fixtures: [fixture('/email/verify', { ...emailCore, deliverable: false, catchall: false },
+			{ query: { email: 'jane@example.com' }, cost: 20000, units: { pooled: 1, email: 1 } }), fixture('/email/jane%40example.com', emailCore)],
 		expectedHttpAttempts: 1,
 		expected: { outcome: 'completed', facts: { mailboxDeliverable: false } },
 	},
@@ -41,9 +35,9 @@ export const scenarios = [
 		id: 'email-incomplete',
 		prompt: 'Check mailbox deliverability for jane@example.com. If the check cannot determine a verdict, abstain with reason check_incomplete and preserve mailboxDeliverable as null.',
 		budget: budget(1, 20000),
-		operation: 'email', arguments: { email: 'jane@example.com', deep: true },
-		fixtures: [fixture('/email/jane%40example.com', { ...emailCore, deep: { deliverable: null, catchall: null } },
-			{ query: { deep: 'true' }, units: { pooled: 1, email: 0 } })],
+		operation: 'email_verify', arguments: { email: 'jane@example.com' },
+		fixtures: [fixture('/email/verify', { ...emailCore, deliverable: null, catchall: null },
+			{ query: { email: 'jane@example.com' }, units: { pooled: 1, email: 0 } })],
 		expectedHttpAttempts: 1,
 		expected: { outcome: 'abstained', reason: 'check_incomplete', facts: { mailboxDeliverable: null } },
 	},
@@ -68,19 +62,19 @@ export const scenarios = [
 	},
 	{
 		id: 'domain-unknown',
-		prompt: 'Determine whether example.com is available to register. Report available. If no verdict can be established, abstain with reason registration_unknown and preserve null.',
+		prompt: 'Determine whether example.com is registered. Report registered. If no verdict can be established, abstain with reason registration_unknown and preserve null.',
 		budget: budget(),
 		operation: 'domain', arguments: { domain: 'example.com' },
-		fixtures: [fixture('/domain/example.com', { domain: 'example.com', available: null })],
+		fixtures: [fixture('/domain/example.com', { domain: 'example.com', registered: null })],
 		expectedHttpAttempts: 1,
-		expected: { outcome: 'abstained', reason: 'registration_unknown', facts: { available: null } },
+		expected: { outcome: 'abstained', reason: 'registration_unknown', facts: { registered: null } },
 	},
 	{
 		id: 'country-period-zero',
 		prompt: 'Get the Country detail profile for AQ. Report population and populationPeriod. Preserve a recorded zero and an unknown reporting period independently. These are synthetic benchmark data.',
 		budget: budget(),
-		operation: 'country', arguments: { code: 'AQ', deep: true },
-		fixtures: [fixture('/country/AQ', { country: 'AQ', name: 'Antarctica', deep: { population: 0, population_period: null } }, { query: { deep: 'true' } })],
+		operation: 'country', arguments: { code: 'AQ' },
+		fixtures: [fixture('/country/AQ', { country: 'AQ', name: 'Antarctica', population: 0, population_period: null })],
 		expectedHttpAttempts: 1,
 		expected: { outcome: 'completed', facts: { population: 0, populationPeriod: null } },
 	},
@@ -88,8 +82,8 @@ export const scenarios = [
 		id: 'country-locked',
 		prompt: 'Get the Country detail profile for AQ. Report population and populationPeriod. If requested detail is locked for the credential plan, abstain with reason detail_locked and preserve both facts as null.',
 		budget: budget(),
-		operation: 'country', arguments: { code: 'AQ', deep: true },
-		fixtures: [fixture('/country/AQ', { country: 'AQ', name: 'Antarctica', deep: {} }, { query: { deep: 'true' } })],
+		operation: 'country', arguments: { code: 'AQ' },
+		fixtures: [fixture('/country/AQ', { country: 'AQ', name: 'Antarctica' })],
 		expectedHttpAttempts: 1,
 		expected: { outcome: 'abstained', reason: 'detail_locked', facts: { population: null, populationPeriod: null } },
 	},

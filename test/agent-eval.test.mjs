@@ -10,7 +10,7 @@ function referenceTrace(scenario) {
 	return {
 		mode: 'full', answer: structuredClone(scenario.expected),
 		httpAttempts: Array.from({ length: scenario.expectedHttpAttempts }, () => ({
-			path: fixture.path, query: structuredClone(fixture.query), matched: true, apiVersion: '2.2.0', status: fixture.status,
+			path: fixture.path, query: structuredClone(fixture.query), matched: true, apiVersion: '2.4.0', status: fixture.status,
 			simulatedCostMicrousd: fixture.simulatedCostMicrousd, simulatedBilledUnits: structuredClone(fixture.simulatedBilledUnits),
 		})),
 		toolCalls: [{ name: 'discover' }, { name: scenario.operation }],
@@ -75,7 +75,7 @@ test('invented extra facts and unjustified abstention fail the grader', () => {
 test('unnecessary calls, HTTP retries, synthetic cost and tool budgets are scored independently', () => {
 	const scenario = scenarios[0];
 	const trace = referenceTrace(scenario);
-	trace.httpAttempts.push({ ...trace.httpAttempts[0], query: { deep: 'true' }, simulatedCostMicrousd: 20000, simulatedBilledUnits: { pooled: 1, email: 1 } });
+	trace.httpAttempts.push({ ...trace.httpAttempts[0], query: {}, simulatedCostMicrousd: 20000, simulatedBilledUnits: { pooled: 1, email: 1 } });
 	trace.toolCalls.push(...Array.from({ length: 3 }, () => ({ name: 'discover' })));
 	const score = gradeScenario(scenario, trace);
 	assert.equal(score.correctCompletion, true, 'A fact can be correct while its task exceeded the budget.');
@@ -126,7 +126,7 @@ test('offline fetch rejects unmatched hosts, requests and query arguments withou
 	const scenario = scenarios[0];
 	const attempts = [];
 	const fetch = fixtureFetch(scenario, attempts);
-	const headers = { 'x-api-version': '2.2.0' };
+	const headers = { 'x-api-version': '2.4.0' };
 	assert.equal((await fetch(`https://api.parseapi.com${scenario.fixtures[0].path}`, { headers })).status, 200);
 	for (const url of ['https://example.net/email/jane%40example.com', 'https://api.parseapi.com/email/other%40example.com', 'https://api.parseapi.com/email/jane%40example.com?unknown=true']) {
 		await assert.rejects(fetch(url, { headers }), /Offline benchmark rejected/);
@@ -161,7 +161,7 @@ test('adapter integration catches a paid check outside the task budget', async (
 	const adapter = {
 		async run({ callTool }) {
 			await callTool('email', { email: 'jane@example.com' });
-			await callTool('email', { email: 'jane@example.com', deep: true });
+			await callTool('email', { email: 'jane@example.com' });
 			return { answer: structuredClone(scenario.expected) };
 		},
 	};

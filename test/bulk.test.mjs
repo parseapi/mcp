@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { body, connect } from './helpers.mjs';
 
 const id = 'job_23456789abcdef';
-const workflow = ['bulk_upload', 'bulk_preview', 'bulk_start', 'bulk_status', 'bulk_result'];
+const workflow = ['bulk_prepare_upload', 'bulk_upload', 'bulk_preview', 'bulk_start', 'bulk_status', 'bulk_result'];
 const job = { job: { id, status: 'quoted', sample: { deliverable: null, count: 0, included: false, empty: [], future: 'kept' } }, poll_after_seconds: null, quote: { id: 'quote_fixture', currency: 'USD', cost_cents: 0, expires_at: '2026-10-23T20:00:00Z' } };
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...headers } });
 
@@ -22,7 +22,7 @@ for (const mode of ['full', 'compact']) for (const transport of ['stdio', 'http'
 	assert.equal(tools.find(tool => tool.name === 'bulk_upload').annotations.idempotentHint, false);
 	assert.equal(tools.find(tool => tool.name === 'bulk_start').annotations.readOnlyHint, false);
 	assert.equal(tools.find(tool => tool.name === 'bulk_start').annotations.idempotentHint, true);
-	const upload = body(await rpc.call('bulk_upload', { filename: 'customers.csv', file_size: 42, country: 'US', lang: 'fr' }));
+	const upload = body(await rpc.call('bulk_prepare_upload', { filename: 'customers.csv', file_size: 42, country: 'US', lang: 'fr' }));
 	assert.equal(upload.id, id);
 	assert.equal(calls.length, 1);
 	assert.deepEqual(JSON.parse(calls[0].init.body), { filename: 'customers.csv', file_size: 42, country: 'US', lang: 'fr' });
@@ -37,7 +37,7 @@ for (const mode of ['full', 'compact']) for (const transport of ['stdio', 'http'
 	assert.equal(calls.length, 5);
 	for (const call of calls) {
 		assert.equal(new Headers(call.init.headers).get('x-api-key'), 'private_fixture_key');
-		assert.equal(new Headers(call.init.headers).get('x-api-version'), '2.2.0');
+		assert.equal(new Headers(call.init.headers).get('x-api-version'), '2.4.0');
 		assert.equal(call.init.redirect, 'manual');
 		assert.ok(call.url.startsWith('https://parseapi.com/api/agent/bulk'));
 	}
@@ -76,6 +76,13 @@ test('Bulk network errors do not reveal credentials or internal fetch details', 
 	t.after(() => rpc.close());
 	const result = await rpc.call('bulk_status', { id });
 	assert.equal(body(result).code, 'network_error');
+	assert.match(body(result).message, /bulk_status/);
+	for (const name of ['bulk_prepare_upload', 'bulk_upload']) {
+		const failed = body(await rpc.call(name, { filename: 'contacts.csv', file_size: 10 }));
+		assert.equal(failed.code, 'network_error');
+		assert.match(failed.message, /check your Bulk jobs/i);
+		assert.doesNotMatch(failed.message, /bulk_status/);
+	}
 	assert.ok(!JSON.stringify(result).includes('private_fixture_key'));
 });
 

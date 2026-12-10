@@ -10,22 +10,32 @@ export function ok(data: unknown): ToolResult {
 	return { content: [{ type: 'text', text: JSON.stringify(data) }] };
 }
 
-function errorJson(code: string, message: string, docs: string | null, requestId: string | null, retryAfter?: string | null, candidates?: CityAmbiguityCandidate[]): ToolResult {
+function errorJson(body: {
+	code: string; message: string; docs: string | null; request_id: string | null;
+	retry_after?: string; candidates?: CityAmbiguityCandidate[]; matches?: unknown[]; countries?: string[];
+}): ToolResult {
 	return {
 		isError: true,
-		content: [{ type: 'text', text: JSON.stringify({ code, message, docs, request_id: requestId,
-			...(retryAfter == null ? {} : { retry_after: retryAfter }),
-			...(candidates === undefined ? {} : { candidates }) }) }],
+		content: [{ type: 'text', text: JSON.stringify(body) }],
 	};
 }
 
 /** Preserve the edge error plus Retry-After when supplied. Agents branch on `code`. */
 export function toErrorResult(err: unknown): ToolResult {
 	if (err instanceof ParseAPIError) {
-		return errorJson(err.code, err.message, err.docs, err.requestId, err.retryAfter, err.status === 409 && err.code === 'ambiguous_city' ? err.candidates : undefined);
+		const matches = err.status === 409 && ['ambiguous_city', 'ambiguous_company', 'ambiguous_state', 'ambiguous_county', 'ambiguous_emoji'].includes(err.code)
+			&& 'matches' in err && Array.isArray(err.matches) ? err.matches : undefined;
+		return errorJson({
+			code: err.code, message: err.message, docs: err.docs, request_id: err.requestId,
+			retry_after: err.retryAfter ?? undefined,
+			candidates: !matches && err.status === 409 && err.code === 'ambiguous_city' ? err.candidates : undefined,
+			matches,
+			countries: err.status === 409 && err.code === 'ambiguous_postal' && 'countries' in err && Array.isArray(err.countries)
+				? err.countries : undefined,
+		});
 	}
 	const message = err instanceof Error ? err.message : String(err);
-	return errorJson('network_error', message, null, null);
+	return errorJson({ code: 'network_error', message, docs: null, request_id: null });
 }
 
 /** The funnel: keyless agents can list tools, calls point at signup. */
@@ -34,10 +44,8 @@ export function noKeyResult(transport: 'stdio' | 'http'): ToolResult {
 		transport === 'stdio'
 			? 'set it as the PARSEAPI_KEY environment variable for this MCP server'
 			: 'send it in the X-API-Key header';
-	return errorJson(
-		'invalid_api_key',
-		`No API key. Get a free key at https://parseapi.com and ${where}.`,
-		'https://parseapi.com/docs#invalid_api_key',
-		null
-	);
+	return errorJson({
+		code: 'invalid_api_key', message: `No API key. Get a free key at https://parseapi.com and ${where}.`,
+		docs: 'https://parseapi.com/docs#invalid_api_key', request_id: null,
+	});
 }

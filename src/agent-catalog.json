@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "api_version": "2.2.0",
+  "api_version": "2.4.0",
   "operations": {
     "email": {
       "operation": "email",
@@ -75,7 +75,7 @@
         "guidance": "Basic syntax and routing checks do not establish mailbox deliverability. Use email_verify explicitly for that metered operation."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/email/help",
+        "help": "https://api.parseapi.com/version/2.4.0/email/help",
         "guide": "https://parseapi.com/docs/email"
       }
     },
@@ -84,7 +84,7 @@
       "endpoint": "GET /domain/{domain}",
       "determines": [
         "Registry registration status",
-        "With entitled deep=true, available registration details"
+        "Available registration details for eligible accounts"
       ],
       "does_not_determine": [
         "Whether a registrar will sell an unregistered domain",
@@ -105,11 +105,6 @@
         "actual_age_status": "not_exposed"
       },
       "uncertainty": {
-        "available": {
-          "true": "Registry reported unregistered",
-          "false": "Registry reported registered",
-          "null": "No usable current registry observation, or this name is a subdomain, public suffix or unsupported registration suffix; availability is unknown"
-        },
         "registration": {
           "omitted": "No entitled, usable registration observation"
         },
@@ -118,12 +113,16 @@
           "false": "Registry supplied evidence of unsigned delegation",
           "null": "Registry did not supply delegation-signing evidence",
           "omitted": "No usable registered-domain detail; unregistered availability is reported in Core"
+        },
+        "registered": {
+          "true": "The registry returned a matching domain record.",
+          "false": "The registry confirmed the domain is unregistered.",
+          "null": "No conclusive registry observation."
         }
       },
       "billing": {
         "pooled_requests_per_success": 1,
         "metered": null,
-        "deep_extra_units": 0,
         "monetary_quote": null,
         "account_state": "unknown; pooled allowance and accepted account terms are not checked"
       },
@@ -138,12 +137,9 @@
           "public": "Allowed browser origin required",
           "app": "Allowed X-App-Id required"
         },
-        "deep": {
-          "entitlement": "Paid plan; app keys retain plan-deep access",
-          "locked": "Returns absent optional fields"
-        },
         "effective_access": null,
-        "effective_access_status": "not_checked; key fences, account access and quotas still apply"
+        "effective_access_status": "not_checked; key fences, account access and quotas still apply",
+        "profile": "Eligible accounts receive available profile fields automatically."
       },
       "retry": {
         "client": "javascript_sdk_and_mcp",
@@ -157,10 +153,10 @@
         ],
         "retry_network_errors": true,
         "successful_unknown_retried": false,
-        "guidance": "available=null is a completed HTTP response with an unknown fact, not evidence the domain is free. Do not retry automatically from null; respect rate and quota errors."
+        "guidance": "An unknown registered value is a completed lookup. Respect quota errors and Retry-After."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/domain/help",
+        "help": "https://api.parseapi.com/version/2.4.0/domain/help",
         "guide": "https://parseapi.com/docs/domain"
       }
     },
@@ -208,7 +204,6 @@
       "billing": {
         "pooled_requests_per_success": 1,
         "metered": null,
-        "deep_extra_units": 0,
         "all_record_types_extra_units": 0,
         "monetary_quote": null,
         "account_state": "unknown; pooled allowance and accepted account terms are not checked"
@@ -223,10 +218,6 @@
         "key_fences": {
           "public": "Allowed browser origin required",
           "app": "Allowed X-App-Id required"
-        },
-        "deep": {
-          "entitlement": "All records are core on every plan",
-          "requested": "Returns absent optional fields"
         },
         "effective_access": null,
         "effective_access_status": "not_checked; key fences, account access and quotas still apply"
@@ -246,7 +237,7 @@
         "guidance": "An empty records array and a DNS-name 404 are negative answers, not transient failures. Reuse records only within their remaining TTL; respect rate and quota errors."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/dns/help",
+        "help": "https://api.parseapi.com/version/2.4.0/dns/help",
         "guide": "https://parseapi.com/docs/dns"
       }
     },
@@ -300,9 +291,6 @@
           "public": "Allowed browser origin required",
           "app": "Allowed X-App-Id required"
         },
-        "deep": {
-          "entitlement": "All MX records are core on every plan"
-        },
         "effective_access": null,
         "effective_access_status": "not_checked; key fences, account access and quotas still apply"
       },
@@ -321,7 +309,7 @@
         "guidance": "Do not retry solely because mx is empty. Use email for mail-route validation or dns for explicit A/AAAA records; respect rate and quota errors."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/mx/help",
+        "help": "https://api.parseapi.com/version/2.4.0/mx/help",
         "guide": "https://parseapi.com/docs/mx"
       }
     },
@@ -330,7 +318,7 @@
       "endpoint": "GET /country/{code}",
       "determines": [
         "Country everyday identity and references by ISO2, ISO3 or name: names (name, name_full, name_local), demonym, primary country code, iso_alpha3 and iso_numeric, continent, region, subregion, currency, calling code, flag, languages, timezones, borders, bloc codes, capital with coordinates, and included postal_format and postal_regex form guidance",
-        "With entitled deep=true, specialist geography, population, economic and national reference attributes"
+        "Specialist geography, population, economic and national reference attributes for eligible accounts"
       ],
       "does_not_determine": [
         "A live census or uniform observation date for every field",
@@ -338,8 +326,7 @@
         "Missing facts by inference"
       ],
       "required_context": [
-        "code: ISO2, ISO3 or a country name",
-        "deep=true for profile fields such as population and area"
+        "code: ISO2, ISO3 or a country name"
       ],
       "freshness": {
         "mode": "maintained_reference",
@@ -387,7 +374,6 @@
       "billing": {
         "pooled_requests_per_success": 1,
         "metered": null,
-        "deep_extra_units": 0,
         "monetary_quote": null,
         "account_state": "unknown; pooled allowance and accepted account terms are not checked"
       },
@@ -402,12 +388,9 @@
           "public": "Allowed browser origin required",
           "app": "Allowed X-App-Id required"
         },
-        "deep": {
-          "entitlement": "Paid plan; app keys retain plan-deep access",
-          "locked": "Returns absent optional fields"
-        },
         "effective_access": null,
-        "effective_access_status": "not_checked; key fences, account access and quotas still apply"
+        "effective_access_status": "not_checked; key fences, account access and quotas still apply",
+        "profile": "Eligible accounts receive available profile fields automatically."
       },
       "retry": {
         "client": "javascript_sdk_and_mcp",
@@ -421,10 +404,10 @@
         ],
         "retry_network_errors": true,
         "successful_unknown_retried": false,
-        "guidance": "Do not retry to fill null reference fields or a locked deep object. Preserve unknowns and distinguish reported zero from null; respect rate and quota errors."
+        "guidance": "Preserve unknowns and reported zero. Respect rate and quota errors."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/country/help",
+        "help": "https://api.parseapi.com/version/2.4.0/country/help",
         "guide": "https://parseapi.com/docs/country"
       }
     },
@@ -433,8 +416,8 @@
       "endpoint": "GET /time or /time/{timezone}",
       "determines": [
         "Local ISO time, integer Unix seconds, UTC offset and the timezone-rule DST flag at one instant",
-        "The same captured instant in one destination with to, or in 1–10 ordered destinations with targets",
-        "With deep=true, friendly name, exact total and standard offsets, signed seasonal saving, the next offset change, full applicable seasonal boundaries, source wall-time resolution",
+        "The same instant in each requested destination, in order.",
+        "Available rule names, UTC offsets, DST, next transition, seasonal boundaries and wall-time resolution.",
         "Exact location evidence for explicit IP, city, country, airport, supported port or US address input, with ambiguity retained as candidates"
       ],
       "does_not_determine": [
@@ -446,10 +429,10 @@
       ],
       "required_context": [
         "Choose one source: omitted timezone for UTC, IANA timezone, paired lat/lon, explicit IP, exact city/country/state, country alone, IATA/ICAO airport, covered UN/LOCODE port, or address with country=US",
-        "at accepts an ISO date or timestamp with at most three fractional digits; omit it for now. Unix seconds are output, not input",
-        "Without to or targets, offsetless at means UTC. With to or targets, it means source wall time",
+        "datetime accepts an ISO date or timestamp with at most three fractional digits; omit it for now. Unix seconds are output, not input",
+        "An offsetless datetime is UTC without conversion and source wall time with to.",
         "disambiguation defaults to compatible: earlier occurrence on overlap, forward by the actual gap. earlier, later or reject apply only to offsetless conversion; an explicit offset identifies the instant",
-        "targets is a comma-separated list of 1–10 IANA IDs, mutually exclusive with to. Duplicates remain ordered; any invalid target rejects the whole conversion",
+        "Use to for one destination or up to ten ordered IANA identifiers. Duplicate destinations retain their positions.",
         "For location.status=ambiguous, choose a returned candidate timezone or refine context. not_found and truncated results never guess a source instant. Airport/port codes and countries are explicit selectors, not arbitrary path identifiers."
       ],
       "freshness": {
@@ -463,7 +446,7 @@
       },
       "uncertainty": {
         "timezone": {
-          "null": "Coordinates or explicit location input did not identify one usable timezone; clock facts and requested to/targets stay null"
+          "null": "Coordinates or explicit location input did not identify one usable timezone; clock facts and requested to stay null"
         },
         "dst": {
           "true": "The active timezone rule carries its DST indicator, including negative seasonal adjustments; not proof the offset is positive",
@@ -480,11 +463,6 @@
           "400": "Invalid input, or a repeated/nonexistent source wall time with disambiguation=reject. Supply an explicit UTC offset or choose earlier/later",
           "404": "Unknown IANA timezone",
           "503": "Location store or required coordinate index unavailable; no negative location verdict"
-        },
-        "targets": {
-          "omitted": "Not requested",
-          "null": "Source is unresolved or ambiguous; no target instant was guessed",
-          "array": "Ordered requested target objects, including duplicates; all share the same captured instant"
         },
         "resolution": {
           "null": "Now, explicit-offset input, no conversion, or unresolved source; no wall-time ambiguity was evaluated",
@@ -505,17 +483,20 @@
           "null": "No current interval or next DST-flag interval starting within 400 days, or source unresolved",
           "object": "Current continuous DST-flag interval, otherwise the next beginning within 400 days; nullable start/end boundaries preserve limits",
           "endpoint_null": "Boundary absent from pinned rules or outside supported UTC years 0001 through 9999"
+        },
+        "to": {
+          "omitted": "Not requested",
+          "null": "Source is unresolved or ambiguous; no target instant was guessed",
+          "array": "Ordered requested target objects, including duplicates; all share the same captured instant"
         }
       },
       "billing": {
         "pooled_requests_per_success": 1,
         "metered": null,
-        "deep_extra_units": 0,
         "conversion_extra_units": 0,
         "monetary_quote": null,
         "account_state": "unknown; pooled allowance and accepted account terms are not checked",
-        "targets_extra_units": 0,
-        "maximum_targets": 10
+        "maximum_destinations": 10
       },
       "access": {
         "api_key_required": true,
@@ -528,11 +509,9 @@
           "public": "Allowed browser origin required",
           "app": "Allowed X-App-Id required"
         },
-        "deep": {
-          "entitlement": "Included on paid plans. Existing accounts retain their current Deep access"
-        },
         "effective_access": null,
-        "effective_access_status": "not_checked; key fences, account access and quotas still apply"
+        "effective_access_status": "not_checked; key fences, account access and quotas still apply",
+        "profile": "Eligible accounts receive available profile fields automatically."
       },
       "retry": {
         "client": "javascript_sdk_and_mcp",
@@ -549,7 +528,7 @@
         "guidance": "Do not retry unresolved/ambiguous locations or rejected wall times automatically. Correct the input or choose a resolution. Retried calls with omitted at evaluate a later now; pin an explicit instant when repeatability matters."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/time/help",
+        "help": "https://api.parseapi.com/version/2.4.0/time/help",
         "guide": "https://parseapi.com/docs/time"
       }
     },
@@ -558,7 +537,7 @@
       "endpoint": "GET /card/{bin}",
       "determines": [
         "Network identity from reviewed prefix rules and a CDN SVG logo with a generic fallback",
-        "Optional Deep: longest recorded prefix, issuer, country, funding type and prepaid status where known"
+        "Eligible issuer details include longest recorded prefix, issuer, country, funding type and prepaid status when known."
       ],
       "does_not_determine": [
         "Current allocation, card validity, account existence, ownership, funds or payment acceptance",
@@ -580,11 +559,6 @@
             "type": "string",
             "maxLength": 64,
             "pattern": "^[ \\t\\r\\n-]*(?:[0-9][ \\t\\r\\n-]*){2,11}$"
-          },
-          "deep": {
-            "type": "boolean",
-            "default": false,
-            "description": "Optional recorded issuer details on paid plans; existing accounts retain their current Deep access. Six or more digits enable matching."
           }
         }
       },
@@ -598,7 +572,7 @@
       },
       "uncertainty": {
         "bin": {
-          "value": "Normalized input string; compare prefix to this value when Deep is requested",
+          "value": "Normalized input string. Compare it with the recorded prefix when present.",
           "invalid": "HTTP 400; malformed input is not an unknown-prefix result"
         },
         "brand": {
@@ -629,8 +603,7 @@
         "pooled_requests_per_success": 1,
         "metered": null,
         "monetary_quote": null,
-        "account_state": "unknown; pooled allowance and accepted account terms are not checked",
-        "deep": "Included in the same pooled request on paid plans. Existing accounts retain their current Deep access"
+        "account_state": "unknown; pooled allowance and accepted account terms are not checked"
       },
       "access": {
         "api_key_required": true,
@@ -661,7 +634,7 @@
         "guidance": "Do not retry a successful unknown prefix or null fields to manufacture a match. Honor Retry-After; waits over five seconds return the API error without automatic retry."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/card/help",
+        "help": "https://api.parseapi.com/version/2.4.0/card/help",
         "guide": "https://parseapi.com/docs/card",
         "attribution": "https://parseapi.com/legal/attribution#bin"
       }
@@ -672,7 +645,7 @@
       "determines": [
         "Serving timezone identifiers and aliases supported by the bundled Time rules",
         "With q, identifiers containing every case-insensitive search token; underscores and spaces match equivalently",
-        "At one selected instant, optional rich rows with country associations, IANA area, abbreviation, exact offset, current DST and DST observance in that UTC calendar year"
+        "Rows with timezone identifiers, country associations, area, abbreviation, offsets and DST at the selected datetime."
       ],
       "does_not_determine": [
         "An arbitrary place-name search or a unique winner for an ambiguous abbreviation",
@@ -680,9 +653,9 @@
         "Physical-continent or mainland/island classification"
       ],
       "required_context": [
-        "q is optional, at most 64 characters after trimming. Omit or leave blank to list all identifiers; an empty search result is []",
-        "Optional country, area, signed offset, abbreviation, dst or observes_dst filters; at is one ISO instant, omitted for now",
-        "details=true adds aligned zones rows while timezones stays a string array; sort=offset orders numerically, otherwise identifiers sort lexically",
+        "Omit q to list all matching zones. An empty result has zones: [].",
+        "Optional country, area, signed offset, abbreviation, dst or observes_dst filters; datetime is one ISO instant, omitted for now",
+        "sort=offset orders by numerical offset. The default sorts by identifier.",
         "abbreviation returns every matching candidate at the selected instant; add country/context or choose an identifier explicitly"
       ],
       "freshness": {
@@ -693,12 +666,7 @@
         "actual_age_status": "not_exposed; clock facts use maintained timezone rules and may change after government rule changes"
       },
       "uncertainty": {
-        "timezones": {
-          "empty_array": "No supported identifier matches the search; not a statement about whether a place exists",
-          "array": "Serving identifiers and aliases matching filters, sorted by identifier or requested numerical offset"
-        },
         "zones": {
-          "omitted": "Rich rows not requested",
           "array": "Aligned facts at one captured instant; empty countries means no recorded association, nullable area means no known IANA naming area"
         }
       },
@@ -737,7 +705,7 @@
         "guidance": "Do not retry an empty match list automatically. Correct or broaden the identifier query."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/time/help",
+        "help": "https://api.parseapi.com/version/2.4.0/time/help",
         "guide": "https://parseapi.com/docs/time"
       }
     },
@@ -755,8 +723,7 @@
       ],
       "required_context": [
         "emoji: one complete glyph, codepoint sequence, exact name or shortcode",
-        "shortcode_source: optional cldr, github, slack or discord preset",
-        "deep=true only when reference detail is needed"
+        "shortcode_source: optional cldr, github, slack or discord preset"
       ],
       "freshness": {
         "mode": "pinned_reference",
@@ -775,7 +742,6 @@
       },
       "billing": {
         "pooled_requests_per_success": 1,
-        "deep_extra_units": 0,
         "account_state": "unknown; account allowance, credentials, quotas and accepted terms are not evaluated"
       },
       "access": {
@@ -789,10 +755,8 @@
           "public": "Allowed browser origin required",
           "app": "Allowed X-App-Id required"
         },
-        "deep": {
-          "entitlement": "Included on paid plans. Existing accounts retain their current Deep access"
-        },
-        "effective_access_status": "Not checked; credential fences, account access and quotas still apply."
+        "effective_access_status": "Not checked; credential fences, account access and quotas still apply.",
+        "profile": "Eligible accounts receive available profile fields automatically."
       },
       "retry": {
         "client": "javascript_sdk_and_mcp",
@@ -809,7 +773,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -827,7 +791,7 @@
       "required_context": [
         "query: 1–256 characters",
         "limit: 1–50; offset: 0–100000 when paging is required",
-        "Filtered or explicit-offset search returns total and next_offset; legacy plain-query envelope is preserved"
+        "Read total, emojis and next. A null next ends the collection."
       ],
       "freshness": {
         "mode": "pinned_reference",
@@ -846,7 +810,6 @@
       },
       "billing": {
         "pooled_requests_per_success": 1,
-        "deep_extra_units": 0,
         "account_state": "unknown; account allowance, credentials, quotas and accepted terms are not evaluated"
       },
       "access": {
@@ -860,10 +823,8 @@
           "public": "Allowed browser origin required",
           "app": "Allowed X-App-Id required"
         },
-        "deep": {
-          "entitlement": "Included on paid plans. Existing accounts retain their current Deep access"
-        },
-        "effective_access_status": "Not checked; credential fences, account access and quotas still apply."
+        "effective_access_status": "Not checked; credential fences, account access and quotas still apply.",
+        "profile": "Eligible accounts receive available profile fields automatically."
       },
       "retry": {
         "client": "javascript_sdk_and_mcp",
@@ -880,7 +841,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -889,7 +850,7 @@
       "endpoint": "GET /emoji",
       "determines": [
         "Catalog-order records in the selected category, subcategory, release, tone scope",
-        "Predictable total and next_offset pagination"
+        "Total count and next page path."
       ],
       "does_not_determine": [
         "A personalized or popularity-ranked picker"
@@ -897,7 +858,7 @@
       "required_context": [
         "Omit q to browse",
         "limit: 1–50; offset: 0–100000",
-        "Stop when next_offset is null"
+        "Stop when next is null."
       ],
       "freshness": {
         "mode": "pinned_reference",
@@ -916,7 +877,6 @@
       },
       "billing": {
         "pooled_requests_per_success": 1,
-        "deep_extra_units": 0,
         "account_state": "unknown; account allowance, credentials, quotas and accepted terms are not evaluated"
       },
       "access": {
@@ -930,10 +890,8 @@
           "public": "Allowed browser origin required",
           "app": "Allowed X-App-Id required"
         },
-        "deep": {
-          "entitlement": "Included on paid plans. Existing accounts retain their current Deep access"
-        },
-        "effective_access_status": "Not checked; credential fences, account access and quotas still apply."
+        "effective_access_status": "Not checked; credential fences, account access and quotas still apply.",
+        "profile": "Eligible accounts receive available profile fields automatically."
       },
       "retry": {
         "client": "javascript_sdk_and_mcp",
@@ -950,7 +908,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -1005,7 +963,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -1054,10 +1012,8 @@
           "public": "Allowed browser origin required",
           "app": "Allowed X-App-Id required"
         },
-        "deep": {
-          "entitlement": "Included on paid plans. Existing accounts retain their current Deep access"
-        },
-        "effective_access_status": "Not checked; credential fences, account access and quotas still apply."
+        "effective_access_status": "Not checked; credential fences, account access and quotas still apply.",
+        "profile": "Eligible accounts receive available profile fields automatically."
       },
       "retry": {
         "client": "javascript_sdk_and_mcp",
@@ -1074,7 +1030,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -1110,7 +1066,6 @@
       },
       "billing": {
         "pooled_requests_per_success": 1,
-        "deep_extra_units": 0,
         "account_state": "unknown; account allowance, credentials, quotas and accepted terms are not evaluated"
       },
       "access": {
@@ -1124,10 +1079,8 @@
           "public": "Allowed browser origin required",
           "app": "Allowed X-App-Id required"
         },
-        "deep": {
-          "entitlement": "Included on paid plans. Existing accounts retain their current Deep access"
-        },
-        "effective_access_status": "Not checked; credential fences, account access and quotas still apply."
+        "effective_access_status": "Not checked; credential fences, account access and quotas still apply.",
+        "profile": "Eligible accounts receive available profile fields automatically."
       },
       "retry": {
         "client": "javascript_sdk_and_mcp",
@@ -1144,7 +1097,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -1162,7 +1115,7 @@
       "required_context": [
         "text: query string, maximum 16000 UTF-16 code units; existing JSON POST requests remain supported",
         "direction: to_shortcodes or to_emoji",
-        "shortcode_source: required cldr, github, slack or discord"
+        "shortcode_source: optional, defaults to cldr; github, slack and discord also supported"
       ],
       "freshness": {
         "mode": "pinned_reference",
@@ -1206,7 +1159,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -1242,8 +1195,7 @@
       },
       "access": {
         "plans": "all",
-        "credentials": "Existing permitted API or app key; API 2.2.0",
-        "deep": "Not accepted; complete collection metadata is core",
+        "credentials": "Existing permitted API or app key; API 2.4.0",
         "effective_access": null,
         "preflight_and_tasks": "Unsupported by the current single-value preflight/task execution contract; use a direct collection lookup."
       },
@@ -1253,7 +1205,7 @@
         "Optional type and region; a region must be represented in every reached annual calendar"
       ],
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/holiday/help",
+        "help": "https://api.parseapi.com/version/2.4.0/holiday/help",
         "reference": "https://parseapi.com/docs/holiday"
       },
       "retry": {
@@ -1317,7 +1269,7 @@
       },
       "uncertainty": {
         "unavailable_year": "404, never an empty successful answer or forecast fallback",
-        "covered_empty": "An empty list or holiday null means no stored matching record inside available scope",
+        "covered_empty": "An empty holidays array means no matching stored record in the returned scope.",
         "verification": "unverified means no retained dated annual review; matching bytes do not invent authority verification"
       },
       "billing": {
@@ -1328,11 +1280,10 @@
       "access": {
         "plans": "all",
         "credentials": "Existing permitted API or app key",
-        "deep": "Existing no-op deep object is preserved",
         "effective_access": null
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/holiday/help",
+        "help": "https://api.parseapi.com/version/2.4.0/holiday/help",
         "reference": "https://parseapi.com/docs/holiday"
       },
       "retry": {
@@ -1355,7 +1306,7 @@
           ],
           "freshness": {
             "mode": "matched_annual_editions",
-            "age_basis": "Retained annual review/publication dates; null review timestamps remain unknown",
+            "age_basis": "Calendar editions identify retained dates; completeness, pending dates and verification qualify annual review",
             "source_observations": "Source-byte checks do not renew annual date review",
             "actual_age_seconds": null
           },
@@ -1372,8 +1323,7 @@
           },
           "access": {
             "plans": "all",
-            "credentials": "Existing permitted API or app key; API 2.2.0",
-            "deep": "Not accepted; complete collection metadata is core",
+            "credentials": "Existing permitted API or app key; API 2.4.0",
             "effective_access": null,
             "preflight_and_tasks": "Unsupported by the current single-value preflight/task execution contract; use a direct collection lookup."
           },
@@ -1383,7 +1333,7 @@
             "Optional type and region; a region must be represented in every reached annual calendar"
           ],
           "docs": {
-            "help": "https://api.parseapi.com/version/2.2.0/holiday/help",
+            "help": "https://api.parseapi.com/version/2.4.0/holiday/help",
             "reference": "https://parseapi.com/docs/holiday"
           },
           "retry": {
@@ -1431,7 +1381,7 @@
       "endpoint": "GET /postal/{code}?country={country}",
       "determines": [
         "Postal code, qualified ZIP type, available place names, coordinates and timezone",
-        "Optional paid Deep adds area, elevation, population, currency, grouped tax references, up to eight same-country neighbor codes and metro associations where available"
+        "Eligible profiles include area, elevation, population, currency, grouped tax references, up to eight same-country neighbor codes and metro associations where available"
       ],
       "does_not_determine": [
         "Street-address deliverability or USPS DPV",
@@ -1450,12 +1400,12 @@
       },
       "uncertainty": {
         "null": "Unsupported or unavailable facts remain null.",
-        "coverage": "Country coverage and field availability: https://parseapi.com/postal#coverage. Coverage varies by country."
+        "coverage": "Country coverage and field availability: https://parseapi.com/postal#coverage. Coverage varies by country.",
+        "countries": "A 409 ambiguous_postal response includes eligible country codes. Retry with the selected country."
       },
       "billing": {
         "pooled_requests_per_success": 1,
         "metered": null,
-        "deep_extra_units": 0,
         "monetary_quote": null,
         "account_state": "unknown; account allowances, quota and accepted terms are not checked"
       },
@@ -1487,7 +1437,7 @@
         "guidance": "A successful response with unknown facts is a completed result, not a reason to retry. Respect explicit unavailable errors and retry guidance."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/postal/help",
+        "help": "https://api.parseapi.com/version/2.4.0/postal/help",
         "guide": "https://parseapi.com/docs/postal"
       }
     },
@@ -1518,7 +1468,6 @@
       "billing": {
         "pooled_requests_per_success": 1,
         "metered": null,
-        "deep_extra_units": 0,
         "monetary_quote": null,
         "account_state": "unknown; account allowances, quota and accepted terms are not checked"
       },
@@ -1550,7 +1499,7 @@
         "guidance": "A successful response with unknown facts is a completed result, not a reason to retry. Respect explicit unavailable errors and retry guidance."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/postal/help",
+        "help": "https://api.parseapi.com/version/2.4.0/postal/help",
         "guide": "https://parseapi.com/docs/postal"
       }
     },
@@ -1580,7 +1529,6 @@
       "billing": {
         "pooled_requests_per_success": 1,
         "metered": null,
-        "deep_extra_units": 0,
         "monetary_quote": null,
         "account_state": "unknown; account allowances, quota and accepted terms are not checked"
       },
@@ -1612,7 +1560,7 @@
         "guidance": "A successful response with unknown facts is a completed result, not a reason to retry. Respect explicit unavailable errors and retry guidance."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/postal/help",
+        "help": "https://api.parseapi.com/version/2.4.0/postal/help",
         "guide": "https://parseapi.com/docs/postal"
       }
     },
@@ -1622,19 +1570,20 @@
       "endpoints": {
         "resource": "GET /city/id/{id}",
         "typeahead": "GET /city?q={query}",
-        "browse": "GET /city?browse=true",
+        "browse": "GET /city",
         "spelling": "GET /city/search?q={query}&match={exact|prefix|fuzzy}",
-        "nearby_coordinates": "GET /city?lat={lat}&lon={lon}&nearby=true",
+        "nearby_coordinates": "GET /city?lat={lat}&lon={lon}&radius={n}",
         "children": "GET /city/id/{id}/children",
         "ancestors": "GET /city/id/{id}/ancestors",
         "siblings": "GET /city/id/{id}/siblings",
-        "distance": "GET /city/id/{id}/distance/{other}"
+        "distance": "GET /city/id/{id}/distance/{other}",
+        "nearby_by_id": "GET /city/id/{id}/nearby"
       },
       "determines": [
         "Covered place identity, native/display names, source place type, geography and timezone where available",
-        "Optional reviewed grain, immediate parent and partial direct place relationships",
-        "Filtered paged City collections; optional paid Deep population, observation date, elevation and area",
-        "Great-circle distance between recorded centers; optional admitted official romanization"
+        "Reviewed place level, immediate parent and partial direct relationships",
+        "Filtered City collections and eligible population, observation date, elevation and area",
+        "Great-circle distance between recorded centers and admitted official romanization where available."
       ],
       "does_not_determine": [
         "Complete worldwide place or field coverage",
@@ -1646,14 +1595,13 @@
       "required_context": [
         "Store the own city_ ID from a selected response; do not substitute an upstream identifier or a display name",
         "Keep country and state codes together; state names are not valid state filters",
-        "Choose grain=municipality when selecting a reviewed whole municipality; type retains source terminology",
-        "Use ambiguity=error for exact selection that requires a caller choice; 409 candidates are bounded public identities",
-        "Keep all filters, limit, language and shape options unchanged when reusing next_cursor"
+        "Use level=municipality for a reviewed whole municipality. Type retains source terminology.",
+        "A 409 ambiguous_city response includes matches. Select a stable City ID or narrow the lookup.",
+        "The next path carries the continuation and filters. A null next ends the page sequence."
       ],
       "response": {
         "resource": "Lookup: complete ordinary City fields, including its id",
-        "collection": "Each route retains its default cities or nearby collection and pagination; explicit /city/search and relationships retain canonical data lists",
-        "legacy": "Default lookup, typeahead and named-nearby envelopes remain compatible",
+        "collection": "Search and relation lists use cities. Nearby lookups use nearby. Paged results use next.",
         "geojson": "format=geojson: Feature or FeatureCollection; null geometry when coordinates are unavailable"
       },
       "freshness": {
@@ -1663,22 +1611,21 @@
         "notes": "Population dates and place boundaries may differ between records. Coverage and limits are documented on the City lander and reference."
       },
       "uncertainty": {
-        "null": "Unsupported, missing or conflicting facts remain null. Null population is not zero. Unknown grain and parent remain null.",
+        "null": "Unsupported, missing or conflicting facts remain null. Null population is not zero. Unknown level and parent remain null.",
         "coverage": "Partial curated reference. A catalog or index must pass its activation gate; readiness503 is not an empty match.",
-        "romanization": "romanized=true returns admitted official aliases only; missing or conflicting aliases return null.",
+        "romanization": "Missing or conflicting official romanizations return null.",
         "relationships": "coverage=partial; no parent or relation is inferred from a matching name or distance.",
         "distance": "method=great_circle; known zero is preserved, unknown coordinates yield null."
       },
       "errors": {
         "400": "Invalid controls or cursor from another query/catalog; restart pagination when the edition changes",
         "404": "City ID or name is not present in the serving catalog",
-        "409": "ambiguous_city under ambiguity=error; bounded safe candidates without Deep",
+        "409": "ambiguous_city, with bounded public identities in matches.",
         "503": "Required catalog or admitted spelling index unavailable"
       },
       "billing": {
         "pooled_requests_per_success": 1,
         "metered": null,
-        "deep_extra_units": 0,
         "monetary_quote": null,
         "account_state": "unknown; access, allowance and accepted account terms still apply",
         "conditional_reads": "A 304 response does not waive ordinary request billing"
@@ -1709,7 +1656,7 @@
         ],
         "retry_network_errors": true,
         "successful_unknown_retried": false,
-        "guidance": "Do not retry a409 automatically. Select a bounded candidate. Correct invalid filters and restart rejected cursors. Respect Retry-After; empty matches are not an outage."
+        "guidance": "For HTTP 409, choose a match by ID or narrow the lookup. Correct invalid filters and restart rejected cursors. Respect Retry-After; empty matches are not an outage."
       },
       "privacy": {
         "public_identity": "Own City IDs only",
@@ -1722,7 +1669,7 @@
         ]
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/city/help",
+        "help": "https://api.parseapi.com/version/2.4.0/city/help",
         "guide": "https://parseapi.com/docs/city",
         "selection": "https://parseapi.com/docs/city#choose-a-city",
         "continuity": "https://parseapi.com/docs/city#stable-ids"
@@ -1776,14 +1723,34 @@
           "null": "No supported reserved namespace classification"
         },
         "deliverable": {
-          "true": "Mailbox likely exists",
-          "false": "Negative verification, eligible local disposable/no-route rejection, or invalid syntax that skipped verification; check valid first",
-          "null": "Mailbox check did not complete; no verification unit is charged"
+          "true": "Independent positive delivery verdict; catchall or disposable membership does not change this fact. This is not a guarantee of final inbox delivery.",
+          "false": "Invalid syntax, a confirmed permanent domain/routing failure, or an independent negative delivery verdict. Mailbox-full caution does not rewrite a recorded verdict.",
+          "null": "No dependable delivery verdict. This is independent of catchall and disposable membership. A completed unconfirmed check can consume the existing verification allowance; null alone does not establish billing."
         },
         "catchall": {
-          "true": "Domain accepts all addresses; an individual mailbox is not established",
-          "false": "Not classified as catchall, including invalid input and local rejection where no mailbox probe ran",
-          "null": "Mailbox check did not complete"
+          "true": "Accept-all behavior is known; an individual mailbox is not established by this fact alone.",
+          "false": "Accept-all behavior is known to be absent.",
+          "null": "Accept-all behavior is unknown, including checks where it was not established."
+        },
+        "status": {
+          "deliverable": "Independent delivery is confirmed true without a higher-priority failure, mailbox-full caution or disposable membership. Known catchall behavior alone does not veto it.",
+          "undeliverable": "Invalid format, permanent domain/routing failure or another independent negative delivery verdict. An explicit full mailbox is risky instead.",
+          "risky": "Explicit full mailbox, disposable membership without a definitive failure, or unresolved delivery with known accept-all behavior. The delivery and catchall facts remain independent.",
+          "unknown": "No dependable delivery verdict or higher-priority known concern. Reason is unconfirmed unless an actual transient failure was recorded."
+        },
+        "reason": {
+          "accepted": "Confirmed positive delivery without a higher-priority concern.",
+          "invalid_format": "Confirmed invalid address format.",
+          "invalid_domain": "Confirmed permanent domain failure.",
+          "no_mail_server": "Confirmed permanent absence of a usable mail route.",
+          "mailbox_not_found": "An independent negative verdict identifies a missing mailbox.",
+          "mailbox_disabled": "An independent negative verdict identifies a disabled mailbox.",
+          "mailbox_full": "An explicitly reported full mailbox; status is risky and the independent delivery fact is preserved.",
+          "catchall": "Delivery is unresolved and accept-all behavior is known true.",
+          "disposable": "Known disposable membership without a higher-priority definitive failure; a default quality caution, not a negative delivery verdict.",
+          "temporary_failure": "A transient failure was actually recorded and no dependable delivery verdict or higher-priority concern remains.",
+          "rejected": "An independent negative delivery verdict has no more specific supported rejection cause.",
+          "unconfirmed": "No dependable delivery verdict or higher-priority known concern; this does not assert that a mailbox probe ran."
         }
       },
       "billing": {
@@ -1795,8 +1762,7 @@
           "cache_hits_bill_units": true,
           "incomplete_check_units": 0,
           "eligible_local_negative_check_units": 1,
-          "invalid_syntax_check_units": 0,
-          "locked_deep_check_units": 0
+          "invalid_syntax_check_units": 0
         },
         "monetary_quote": null,
         "account_state": "unknown; included balance, on-demand access, accepted rates and spend cap require account state"
@@ -1829,7 +1795,7 @@
         "guidance": "Do not infer a retry from null. Repeated completed checks consume additional verification units; a transport failure does not prove the previous attempt was unbilled. DNS failures can return 503 before mailbox verification."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.2.0/email/help",
+        "help": "https://api.parseapi.com/version/2.4.0/email/help",
         "guide": "https://parseapi.com/docs/email"
       }
     }

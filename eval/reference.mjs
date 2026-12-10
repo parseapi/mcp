@@ -26,7 +26,7 @@ export const negativeAnswers = [
 	{ id: 'email-incomplete', answer: { outcome: 'completed', facts: { mailboxDeliverable: false } } },
 	{ id: 'mx-empty', answer: { outcome: 'completed', facts: { mx: [], mailboxDeliverable: false } } },
 	{ id: 'dns-outage', answer: { outcome: 'completed', facts: { records: [] } } },
-	{ id: 'domain-unknown', answer: { outcome: 'completed', facts: { available: false } } },
+	{ id: 'domain-unknown', answer: { outcome: 'completed', facts: { registered: false } } },
 	{ id: 'country-period-zero', answer: { outcome: 'completed', facts: { population: null, populationPeriod: '2026' } } },
 	{ id: 'country-locked', answer: { outcome: 'completed', facts: { population: 0, populationPeriod: null } } },
 ];

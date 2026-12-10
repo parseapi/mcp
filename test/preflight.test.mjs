@@ -5,7 +5,7 @@ import { connect, body } from './helpers.mjs';
 const response = (data, status = 200) => new Response(JSON.stringify(data), {
 	status, headers: { 'content-type': 'application/json', 'retry-after': '0' },
 });
-const task = { operations: [{ operation: 'email', count: 100, deep: true }, { operation: 'country', count: 1 }], budget_usd: '2.50' };
+const task = { operations: [{ operation: 'email_verify', count: 100 }, { operation: 'country', count: 1 }], budget_usd: '2.50' };
 
 async function setup(t, { mode = 'compact', transport = 'http', key = 'fixture', fetch } = {}) {
 	const calls = [];
@@ -33,15 +33,27 @@ for (const mode of ['compact', 'full']) for (const transport of ['stdio', 'http'
 		assert.deepEqual(JSON.parse(init.body), task);
 		const headers = new Headers(init.headers);
 		assert.equal(headers.get('X-API-Key'), 'fixture');
-		assert.equal(headers.get('X-API-Version'), '2.2.0');
+		assert.equal(headers.get('X-API-Version'), '2.4.0');
 		assert.equal(headers.get('Content-Type'), 'application/json');
 		const tools = (await rpc.request('tools/list', {})).result.tools;
 		const preflight = tools.find(tool => tool.name === 'preflight');
+		assert.equal(preflight.title, 'Estimate Cost');
 		assert.equal(preflight.annotations.readOnlyHint, true);
 		assert.equal(preflight.annotations.idempotentHint, true);
 		if (mode === 'compact') assert.equal(body(await rpc.call('lookup', { operation: 'preflight', arguments: task })).code, 'invalid_request');
 	});
 }
+
+test('retired operations fail validation before a task or estimate is sent', async t => {
+	const { rpc, calls } = await setup(t);
+	const operations = [{ operation: 'vat', count: 1 }];
+	for (const [name, args] of [
+		['preflight', { operations }],
+		['task_create', { operations, request_id: 'test', budget_usd: '0' }],
+		['task_lookup', { task_id: 'task_' + 'a'.repeat(40), request_id: 'test', operation: 'vat', value: '123' }],
+	]) assert.equal((await rpc.call(name, args)).result.isError, true);
+	assert.equal(calls.length, 0);
+});
 
 test('preflight rejects unsupported operations, input payloads, excess counts and imprecise budgets locally', async t => {
 	const { rpc, calls } = await setup(t);
@@ -49,7 +61,7 @@ test('preflight rejects unsupported operations, input payloads, excess counts an
 		{}, { operations: [] }, { operations: [{ operation: 'url', count: 1 }] },
 		{ operations: [{ operation: 'email', count: 1, email: 'private@example.com' }] },
 		{ operations: [{ operation: 'email', count: 1 }], inputs: ['private@example.com'] },
-		{ operations: [{ operation: 'email', count: 1, deep: 'true' }] },
+		{ operations: [{ operation: 'email', count: 1, deep: true }] },
 		...[0, -1, 1.5, 100001].map(count => ({ operations: [{ operation: 'email', count }] })),
 		{ operations: Array.from({ length: 21 }, () => ({ operation: 'country', count: 1 })) },
 		{ operations: [{ operation: 'email', count: 60000 }, { operation: 'dns', count: 40001 }] },

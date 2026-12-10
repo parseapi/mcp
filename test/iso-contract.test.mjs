@@ -9,7 +9,7 @@ for (const transport of ['stdio', 'http']) for (const mode of ['full', 'compact'
   t.mock.method(globalThis,'fetch',async input => { calls.push(new URL(String(input)));return Response.json(sample.body); });
   const rpc=await connect('fixture',transport,{mode});t.after(()=>rpc.close());
   for (sample of cases) {
-   const args={code:sample.code,deep:sample.deep,...(sample.country ? {country:sample.country} : {})};
+   const args={code:sample.code,...(sample.country ? {country:sample.country} : {})};
    const response=mode==='compact' ? await rpc.call('lookup',{operation:sample.operation,arguments:args}) : await rpc.call(sample.operation,args);
    assert.deepEqual(body(response),sample.body);
   }

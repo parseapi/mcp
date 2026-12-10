@@ -8,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 const KEY = process.env.PARSEAPI_KEY ?? null;
 const lookupNames = JSON.parse(readFileSync(new URL('../test/public-api.json', import.meta.url), 'utf8')).map(tool => tool.name);
-const controls = ['discover','preflight','task_create','task_status','task_cancel','task_lookup','bulk_upload','bulk_preview','bulk_start','bulk_status','bulk_result'];
+const controls = ['discover','preflight','task_create','task_status','task_cancel','task_lookup','bulk_upload','bulk_prepare_upload','bulk_preview','bulk_start','bulk_status','bulk_result'];
 const expectedNames = (transport) => [...lookupNames.filter(name => transport !== 'http' || name !== 'ip_self'), ...controls].sort();
 const catalogMatches = (names, transport) => JSON.stringify([...names].sort()) === JSON.stringify(expectedNames(transport));
 let failures = 0;
@@ -100,7 +100,7 @@ async function smokeStdio() {
 	check('stdio omits retired Banking tools', !['bank','iban','ach','iban_requirements','ach_requirements'].some(name => names.includes(name)));
 	check('stdio omits npi', !names.includes('provider'));
 	check('stdio omits retired vehicle tools', !names.includes('vin') && !names.includes('vehicle'));
-	check('stdio has address lookup/search and company', ['address', 'address_search', 'company'].every((name) => names.includes(name)));
+	check('stdio has address lookup/search and company', ['address', 'address_search', 'company_search', 'company_id'].every((name) => names.includes(name)));
 	check('stdio Company search matches reviewed baseline', names.includes('company_search') === lookupNames.includes('company_search'));
 	check('search tools take query', list.result.tools.filter((tool) => tool.name.endsWith('_search') && tool.name !== 'company_search').every((tool) => tool.inputSchema.required?.includes('query') && !('q' in tool.inputSchema.properties)));
 	check('stdio has no sanctions', !names.includes('sanctions'));
@@ -231,7 +231,7 @@ async function smokeHttp() {
 		check('http omits retired Banking tools', !['bank','iban','ach','iban_requirements','ach_requirements'].some(name => names.includes(name)));
 		check('http omits npi', !names.includes('provider'));
 		check('http omits retired vehicle tools', !names.includes('vin') && !names.includes('vehicle'));
-		check('http has address lookup/search and company', ['address', 'address_search', 'company'].every((name) => names.includes(name)));
+		check('http has address lookup/search and company', ['address', 'address_search', 'company_search', 'company_id'].every((name) => names.includes(name)));
 		check('http Company search matches reviewed baseline', names.includes('company_search') === lookupNames.includes('company_search'));
 		check('http has no sanctions', !names.includes('sanctions'));
 		check('http has no held lookups', !names.some((name) => ['swift', 'routing', 'litigator', 'ofac', 'rnd', 'reassigned'].includes(name)));

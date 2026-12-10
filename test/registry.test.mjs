@@ -20,7 +20,7 @@ test('current tool guidance names natural response fields and retains their unit
 	assert.doesNotMatch(postal.description, /deep\.currency/);
 	assert.match(postal.description, /not a rate or property bill/);
 	const language = tools.find(tool => tool.name === 'language');
-	assert.match(language.inputSchema.properties.deep.description, /does not add fields/);
+	assert.equal(language.inputSchema.properties.deep, undefined);
 });
 
 test('Australian Postal choices preserve core ambiguity and source notice on both transports', async (t) => {
@@ -108,7 +108,7 @@ test('Email enrichment preserves the deep triad, nulls and open codes', async (t
 		{ future: true, first_name: 'Jane', no_reply: false, tag: 'news', mail_provider: 'future-provider', deliverable: true, catchall: false, status: 'future-status', reason: 'future_reason' },
 	]) {
 		extra = next;
-		assert.deepEqual(body(await rpc.call('email', { email: 'jane.doe+news@example.com', deep: true })), { email: 'jane.doe+news@example.com', ...extra });
+		assert.deepEqual(body(await rpc.call('email', { email: 'jane.doe+news@example.com' })), { email: 'jane.doe+news@example.com', ...extra });
 	}
 });
 
@@ -122,11 +122,11 @@ test('Name formatting remains flat and nullable with an optional name locale', a
 		{},
 	]) {
 		detail = next;
-		assert.deepEqual(body(await rpc.call('name', { name: 'Robert James Smith', deep: true, name_locale: 'en-GB' })).deep, detail);
-		assert.deepEqual(Object.fromEntries(calls.at(-1).url.searchParams), { deep: 'true', name_locale: 'en-GB' });
+		assert.deepEqual(body(await rpc.call('name', { name: 'Robert James Smith', name_locale: 'en-GB' })).deep, detail);
+		assert.deepEqual(Object.fromEntries(calls.at(-1).url.searchParams), { name_locale: 'en-GB' });
 	}
-	await rpc.call('name', { name: 'Andrea', deep: true });
-	assert.deepEqual(Object.fromEntries(calls.at(-1).url.searchParams), { deep: 'true' });
+	await rpc.call('name', { name: 'Andrea' });
+	assert.deepEqual(Object.fromEntries(calls.at(-1).url.searchParams), {});
 });
 
 async function setup(t, { key = 'test_key', transport = 'stdio', fetch } = {}) {
@@ -161,7 +161,7 @@ test('tool names and argument schemas match the reviewed public baseline', async
 	const result = await rpc.request('tools/list', {});
 	const packageVersion = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
 	assert.equal(VERSION, packageVersion);
-	const controls = ['task_create', 'task_status', 'task_cancel', 'task_lookup', ...['bulk_upload', 'bulk_preview', 'bulk_start', 'bulk_status', 'bulk_result']];
+	const controls = ['task_create', 'task_status', 'task_cancel', 'task_lookup', ...['bulk_prepare_upload', 'bulk_upload', 'bulk_preview', 'bulk_start', 'bulk_status', 'bulk_result']];
 	assert.deepEqual(result.result.tools.filter(({ name }) => controls.includes(name)).map(({ name }) => name).sort(), controls.sort());
 	const tools = result.result.tools.filter(({ name }) => !['discover', 'preflight', ...controls].includes(name));
 	const expected = JSON.parse(await readFile(new URL('./public-api.json', import.meta.url), 'utf8'));
@@ -175,9 +175,9 @@ test('hosted scope excludes only ip_self; listing and keyless calls stay offline
 	const { rpc, calls } = await setup(t, { key: null, transport: 'http' });
 	const { result } = await rpc.request('tools/list', {});
 	const expected = JSON.parse(await readFile(new URL('./public-api.json', import.meta.url), 'utf8'));
-	assert.equal(result.tools.length, expected.length + 10);
+	assert.equal(result.tools.length, expected.length + 11);
 	assert.equal(result.tools.some(({ name }) => name === 'ip_self'), false);
-	const called = await rpc.call('company', { number: '552100554', country: 'FR' });
+	const called = await rpc.call('company_id', { id: 'co_xw3f22es6cjq' });
 	assert.equal(called.result.isError, true);
 	assert.equal(body(called).code, 'invalid_api_key');
 	assert.equal(calls.length, 0);
@@ -203,9 +203,9 @@ for (const [name, args, pathname, query = {}] of cases) {
 		assert.ok(init.signal instanceof AbortSignal);
 		const headers = new Headers(init.headers);
 		assert.equal(headers.get('x-api-key'), 'test_key');
-		assert.equal(headers.get('x-api-version'), '2.2.0');
+		assert.equal(headers.get('x-api-version'), '2.4.0');
 		assert.equal(headers.has('parse-version'), false);
-		if (name === 'useragent') assert.equal(headers.get('user-agent'), args.ua);
+		if (name === 'useragent') assert.match(headers.get('user-agent'), /^parseapi-node\//);
 	});
 }
 
@@ -219,7 +219,7 @@ for (const transport of ['stdio', 'http']) {
 		for (const { url, init } of calls) {
 			assert.equal(url.pathname, '/country/US');
 			assert.equal(url.search, '');
-			assert.equal(new Headers(init.headers).get('x-api-version'), '2.2.0');
+			assert.equal(new Headers(init.headers).get('x-api-version'), '2.4.0');
 			assert.equal(new Headers(init.headers).get('x-api-key'), 'test_key');
 			assert.equal(init.redirect, 'manual');
 		}
@@ -230,7 +230,7 @@ test('display language reaches each supported tool request and stays request-loc
 	const { rpc, calls } = await setup(t);
 	const { result } = await rpc.request('tools/list', {});
 	const localized = result.tools.filter(tool => !tool.name.startsWith('bulk_') && tool.inputSchema.properties.lang).map(tool => tool.name);
-	assert.equal(localized.length, 37);
+	assert.equal(localized.length, 36);
 	for (const name of localized) {
 		const [, args, pathname, query = {}] = cases.find(([candidate]) => candidate === name);
 		const called = await rpc.call(name, { ...args, lang: 'zh-Hant-HK' });
@@ -245,7 +245,7 @@ test('display language reaches each supported tool request and stays request-loc
 	}
 	await rpc.call('country', { code: 'DE' });
 	assert.equal(calls.at(-1).url.searchParams.has('lang'), false);
-	await rpc.call('date', { date: '03/04/2026', format: 'dmy', lang: 'fr', deep: true });
+	await rpc.call('date', { date: '03/04/2026', format: 'dmy', lang: 'fr' });
 	assert.equal(calls.at(-1).url.searchParams.get('format'), 'dmy');
 	assert.equal(calls.at(-1).url.searchParams.get('lang'), 'fr');
 });
@@ -277,8 +277,8 @@ test('hosted timezone preserves published arguments and the legacy route', async
 	const result = { timezone: 'UTC', offset: '+00:00', future: null };
 	const { rpc, calls } = await setup(t, { transport: 'http', fetch: () => response(result) });
 	for (const [args, path, query] of [
-		[{ timezone: 'UTC', at: '', to: '' }, '/timezone/UTC', { at: '', to: '' }],
-		[{ lat: 0, lon: 0, at: '2026-09-10T00:00:00Z' }, '/timezone', { lat: '0', lon: '0', at: '2026-09-10T00:00:00Z' }],
+		[{ timezone: 'UTC', datetime: '2026-09-10', to: 'UTC' }, '/timezone/UTC', { datetime: '2026-09-10', to: 'UTC' }],
+		[{ lat: 0, lon: 0, datetime: '2026-09-10T00:00:00Z' }, '/timezone', { lat: '0', lon: '0', datetime: '2026-09-10T00:00:00Z' }],
 	]) {
 		const called = await rpc.call('timezone', args);
 		assert.equal(called.result?.isError, undefined, JSON.stringify(called));
@@ -287,7 +287,7 @@ test('hosted timezone preserves published arguments and the legacy route', async
 		assert.deepEqual(Object.fromEntries(calls.at(-1).url.searchParams), query);
 	}
 	assert.equal(calls.length, 2);
-	for (const args of [{}, { lat: 0 }, { timezone: '' }, { timezone: 'UTC', lat: 0, lon: 0 }, { lat: 0, lon: 0, to: 'UTC' }]) {
+	for (const args of [{}, { lat: 0 }, { timezone: '' }, { timezone: 'UTC', lat: 0, lon: 0 }, { lat: 0, lon: 0, to: [] }]) {
 		const called = await rpc.call('timezone', args);
 		assert.equal(called.result?.isError, true, JSON.stringify(called));
 	}
@@ -313,12 +313,11 @@ test('Card preserves longest-match data and rejects numeric arguments without dr
 });
 
 
-test('metered core and deep calls inherit zero retries from the SDK', async (t) => {
+test('metered calls inherit zero retries from the SDK', async (t) => {
 	const { rpc, calls } = await setup(t, { fetch: () => response({ code: 'unavailable', message: 'Try later' }, 503) });
 	for (const [name, args] of [
 		['carrier', { number: '555-0100' }], ['caller', { number: '555-0100' }], ['hlr', { number: '555-0100' }],
-		['email', { email: 'a@example.com', deep: true }],
-		['address', { address: '10 Main St', deep: true }],
+		['email_verify', { email: 'a@example.com' }],
 	]) {
 		const count = calls.length;
 		const called = await rpc.call(name, args);
@@ -390,7 +389,7 @@ test('name_local and null pass through every named tool response', async (t) => 
    ['city', { name: 'Munich' }, record],
    ['language', { code: 'de' }, record],
    ['holiday', { country: 'DE' }, { holidays: [record] }],
-   ['point', { lat: 48, lon: 11, deep: true }, { city: record }],
+   ['point', { lat: 48, lon: 11 }, { city: record }],
   ]) {
    data = value;
    assert.deepEqual(body(await rpc.call(tool, args)), data);
@@ -424,10 +423,20 @@ for (const transport of ['stdio', 'http']) {
   let record;
   const {rpc} = await setup(t, {transport, fetch: () => response(record)});
   record = { postal: '10001', country: 'US', tax: 'Sales tax', tax_rate: 8.875, property_tax: { annual_median: 7341 } };
-  assert.deepEqual(body(await rpc.call('postal', {code:'10001', country:'US', deep:true})), record);
+  assert.deepEqual(body(await rpc.call('postal', {code:'10001', country:'US'})), record);
   for (const minutes of [null, [], [{time:'2026-10-31T12:00:00Z',precipitation_rate:0,precipitation_rate_in:null}]]) {
    record = { latitude: 40.7128, longitude: -74.006, minutes, history: { precipitation: 12.4, precipitation_in: 0.488 } };
-   assert.deepEqual(body(await rpc.call('weather', {lat:40.7128, lon:-74.006, deep:true})), record);
+   assert.deepEqual(body(await rpc.call('weather', {lat:40.7128, lon:-74.006})), record);
   }
  });
 }
+
+test('Emoji conversion supplies CLDR when the tool caller omits a dictionary', async t => {
+	let url;
+	t.mock.method(globalThis, 'fetch', async input => { url = new URL(input); return response({ text: '👍' }); });
+	const rpc = await connect('test_key');
+	t.after(() => rpc.close());
+	const result = await rpc.call('emoji_convert', { text: ':thumbs_up:', direction: 'to_emoji' });
+	assert.equal(body(result).text, '👍');
+	assert.equal(url.searchParams.get('shortcode_source'), 'cldr');
+});

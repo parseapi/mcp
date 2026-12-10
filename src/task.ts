@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { parseAPI } from '@parseapi/sdk';
 import * as z from 'zod';
-import { preflightTaskSchema } from './preflight.js';
+import { agentOperation, preflightTaskSchema } from './preflight.js';
 import { noKeyResult, ok, toErrorResult, type ToolResult } from './errors.js';
 import type { Transport } from './registry.js';
 
@@ -13,6 +13,7 @@ export function registerTasks(server: McpServer, client: ReturnType<typeof parse
 		try { const data = await action(); return { ...ok(data), structuredContent: data as Record<string, unknown> }; }
 		catch (error) { return toErrorResult(error); }
 	};
+	// The pinned SDK serializes task inputs unchanged, including the operation MCP validates.
 	server.registerTool('task_create', {
 		title: 'Authorize a bounded task',
 		description: 'Create a 24-hour task with allowed operations, lookup counts and an enforced USD limit on additional lookup charges. Requires already authorized user scope and a secret key. Reserves no account units and makes no lookups. Only task_lookup obeys this task budget. Ordinary lookups remain separate. Included units can make actual cost zero, but a positive-rate lookup needs budget room for its conservative full rate.',
@@ -20,7 +21,7 @@ export function registerTasks(server: McpServer, client: ReturnType<typeof parse
 			.refine(args => args.operations.reduce((sum,op) => sum + op.count,0) <= 1000, { message: 'A task can authorize at most 1000 lookups.' })
 			.refine(args => Number(args.budget_usd) <= 1000000, { message: 'The task budget cannot exceed 1000000 USD.' }),
 		annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
-	}, (args, context) => call(() => client!.task({ operations: args.operations, budget_usd: args.budget_usd }, args.request_id, { signal: context.mcpReq.signal })));
+	}, ({ request_id, ...input }, context) => call(() => client!.task.create(input, request_id, { signal: context.mcpReq.signal })));
 	server.registerTool('task_status', {
 		title: 'Read task budget and progress', description: 'Read completed and allocated lookup counts, spent and reserved USD budget and expiry. No lookup or usage unit.',
 		inputSchema: z.strictObject({ task_id: id }), annotations: { readOnlyHint: true, idempotentHint: true },
@@ -31,10 +32,10 @@ export function registerTasks(server: McpServer, client: ReturnType<typeof parse
 	}, (args, context) => call(() => client!.task.cancel(args.task_id, { signal: context.mcpReq.signal })));
 	server.registerTool('task_lookup', {
 		title: 'Run or recover a bounded lookup',
-		description: 'Run one lookup under an authorized task budget and count. Reuse request_id with identical inputs to recover its saved response without another lookup or usage charge. Inspect status_code and result, including nulls. task_in_progress or task_outcome_unknown means keep the same request_id; never use a new ID to repeat uncertain work. Saved results are available for 48 hours from task creation. This tool can consume pooled and metered units on its first execution.',
+		description: 'Run one lookup under an authorized task budget and count. For email_verify, send the email address in value. Reuse request_id with identical inputs to recover its saved response without another lookup or usage charge. Inspect status_code and result, including nulls. task_in_progress or task_outcome_unknown means keep the same request_id; never use a new ID to repeat uncertain work. Saved results are available for 48 hours from task creation. This tool can consume pooled and metered units on its first execution.',
 		inputSchema: z.strictObject({ task_id: id, request_id: requestId,
-			operation: z.enum(['email','vat','carrier','caller','hlr','domain','dns','mx','country','ip','phone','postal']),
-			value: z.string().min(1).max(2048), country: z.string().regex(/^[A-Za-z]{2}$/).optional(), deep: z.boolean().optional() }),
+			operation: agentOperation,
+			value: z.string().min(1).max(2048), country: z.string().regex(/^[A-Za-z]{2}$/).optional() }),
 		annotations: { readOnlyHint: true, idempotentHint: true },
 	}, ({ task_id, request_id, ...input }, context) => call(() => client!.task.lookup(task_id, input, request_id, { signal: context.mcpReq.signal })));
 }

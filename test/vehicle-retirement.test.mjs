@@ -11,7 +11,7 @@ for (const transport of ['stdio', 'http']) {
   const listed = await rpc.request('tools/list', {});
   for (const name of ['vehicle', 'vin']) {
    assert.equal(listed.result.tools.some(tool => tool.name === name), false);
-   const result = await rpc.call(name, { vin: '1HGCM82633A004352', deep: true });
+   const result = await rpc.call(name, { vin: '1HGCM82633A004352' });
    assert.ok(result.error || result.result?.isError, JSON.stringify(result));
   }
   assert.equal(calls, 0);
