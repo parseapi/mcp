@@ -27,12 +27,30 @@ test('directory operations are discoverable without language or invented policie
 test('full and compact directory search reject invalid selectors and discovery filters before HTTP', async t => {
 	for (const mode of ['full', 'compact']) {
 		const { rpc, calls } = await setup(t, { mode });
-		for (const args of [{}, { q: 'Acme' }, { query: 'Acme', domain: 'acme.com' }, { ticker: 'NET', identifier: '001' }, { query: '' }, { country: '' }, { country: ' ' }, { country: 'USA' }, { industry: '0700' }, { industry_type: 'sic' }, { country: 'US', industry: '0700' }, { country: 'US', industry_type: 'sic' }, { industry: '0700', industry_type: 'naics' }, { industry: '700', industry_type: 'sic' }, { industry: '０７００', industry_type: 'sic' }, { industry: 700, industry_type: 'sic' }, { query: 'A', domain: 'a.com', country: 'US' }]) {
+		for (const args of [{}, { q: 'Acme' }, { query: 'Acme', domain: 'acme.com' }, { ticker: 'NET', identifier: '001' }, { query: '' }, { country: '' }, { country: ' ' }, { country: 'USA' }, { industry_type: 'sic' }, { country: 'US', industry_type: 'sic' }, { industry: '0700', industry_type: 'naics' }, { industry: '700', industry_type: 'sic' }, { industry: '０７００', industry_type: 'sic' }, { industry: 700, industry_type: 'sic' }, { query: 'A', domain: 'a.com', country: 'US' }]) {
 			const result = mode === 'full' ? await rpc.call('company_search', args) : await rpc.call('lookup', { operation: 'company_search', arguments: args });
 			assert.equal(result.result.isError, true);
 		}
 		assert.equal(calls.length, 0);
 	}
+});
+
+test('full and compact Company search accept a SIC code with or without the compatibility field', async t => {
+	const directory = { companies: [profile], next: null };
+	for (const mode of ['full', 'compact']) await t.test(mode, async t => {
+		const { rpc, calls } = await setup(t, { mode, fetch: () => response(directory) });
+		for (const filters of [{}, { country: 'US' }, { industry_type: 'sic' }]) {
+			const args = { industry: '0700', ...filters };
+			const result = mode === 'full' ? await rpc.call('company_search', args) : await rpc.call('lookup', { operation: 'company_search', arguments: args });
+			assert.deepEqual(body(result), directory);
+			const url = calls.at(-1).url;
+			assert.equal(url.pathname, '/company');
+			assert.equal(url.searchParams.get('industry'), '0700');
+			assert.equal(url.searchParams.get('country'), filters.country ?? null);
+			assert.equal(url.searchParams.get('industry_type'), filters.industry_type ?? null);
+		}
+		assert.equal(calls.length, 3);
+	});
 });
 
 test('directory ID and search preserve profile fields, future codes, unknown fields and empty results', async t => {

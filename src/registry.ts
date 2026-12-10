@@ -377,15 +377,15 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'company_search',
-		'Find company directory candidates using at most one of query, domain, ticker or identifier, or discover by country, an exact industry pair. Returns companies and a nullable next request path without choosing a match. Eligible profile fields appear on each result. Keep the same selector, filters and limit when sending cursor. Empty listings do not establish private ownership.',
+		'Find company directory candidates using at most one of query, domain, ticker or identifier, or discover by country or an exact SIC code. Returns companies and a nullable next request path without choosing a match. Eligible profile fields appear on each result. Keep the same selector, filters and limit when sending cursor. Empty listings do not establish private ownership.',
 		{
 			query: z.string().min(1).optional().describe('Company name search, sent as q'),
 			domain: z.string().min(1).optional().describe('Company website domain or URL'),
 			ticker: z.string().min(1).optional().describe('Security ticker, optionally scoped by exchange'),
 			identifier: z.string().min(1).optional().describe('Business identifier, preserving leading zeros'),
 			country: z.string().regex(/^[A-Za-z]{2}$/).optional().describe('ISO2 profile-country filter; does not mean headquarters or operating presence'),
-			industry: z.string().regex(/^[0-9]{4}$/).optional().describe('Exact four-digit SIC code string, preserving leading zeros; requires industry_type'),
-			industry_type: z.literal('sic').optional().describe('Industry namespace; currently sic; requires industry'),
+			industry: z.string().regex(/^[0-9]{4}$/).optional().describe('Exact four-digit SIC code string, preserving leading zeros'),
+			industry_type: z.literal('sic').optional().describe('Optional compatibility field for callers that send sic with industry'),
 			exchange: z.string().optional().describe('Exchange filter for ticker searches'),
 			authority: z.string().optional().describe('Issuing authority filter for identifier searches'),
 			limit: z.number().int().min(1).max(50).optional().describe('Maximum candidates on this page, from 1 to 50'),
@@ -393,11 +393,11 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		},
 		(c, a, request) => c.company.search({ ...request, query: a.query, domain: a.domain, ticker: a.ticker, identifier: a.identifier, country: a.country, industry: a.industry, industry_type: a.industry_type, exchange: a.exchange, authority: a.authority, limit: a.limit, cursor: a.cursor }),
 		(schema) => schema
-			.refine(args => (args.industry === undefined) === (args.industry_type === undefined), { message: 'Supply industry and industry_type together.' })
+			.refine(args => args.industry_type === undefined || args.industry !== undefined, { message: 'industry_type requires industry.' })
 			.refine(args => {
 				const selectors = [args.query, args.domain, args.ticker, args.identifier].filter(value => value !== undefined).length;
-				return selectors <= 1 && (selectors === 1 || args.country !== undefined || (args.industry !== undefined && args.industry_type !== undefined));
-			}, { message: 'Use at most one selector, or supply country, a complete industry pair.' })
+				return selectors <= 1 && (selectors === 1 || args.country !== undefined || args.industry !== undefined);
+			}, { message: 'Use at most one selector, or supply country or an exact SIC code.' })
 	);
 
 	tool(
