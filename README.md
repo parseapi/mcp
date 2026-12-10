@@ -1,14 +1,12 @@
 # parseapi-mcp
 
-This local build uses HTTP API `2.4.0` and pins `@parseapi/sdk` to `1.16.0`. The MCP package version is still `1.14.3` pending release.
+MCP `1.15.0` uses HTTP API `2.4.0` and pins `@parseapi/sdk` to `1.17.0`.
 
 Official ParseAPI MCP server. Look up places, addresses, companies, email, phone, weather, timezones, dates and more from your AI agent.
 
 ## Hosted
 
 One URL, nothing to install. Add the server and sign in once in the browser. Free plan works.
-
-Installing a local package does not update the shared hosted service. Hosted activation is reviewed separately.
 
 ```json
 {
@@ -37,14 +35,14 @@ CI and headless setups skip the browser with a key from [parseapi.com](https://p
 
 ## Local
 
-Build this checkout with `npm run build` and point your MCP client at its stdio entry point.
+Install or run `parseapi-mcp@1.15.0` for HTTP API 2.4.0. The npm `api24` tag selects this release.
 
 ```json
 {
   "mcpServers": {
     "parseAPI": {
-      "command": "node",
-      "args": ["/absolute/path/to/mcp/dist/stdio.js"],
+      "command": "npx",
+      "args": ["-y", "parseapi-mcp@1.15.0"],
       "env": { "PARSEAPI_KEY": "your-api-key" }
     }
   }
@@ -71,7 +69,7 @@ spellings. Use the existing lookup methods for each resource.
 
 ## Tools
 
-Full mode provides 66 stdio lookup tools and 65 HTTP lookup tools, plus `discover` for local metadata and `preflight` for authenticated task estimates. `ip_self` is local only. `time` returns current local time and Unix seconds. It accepts a timezone or coordinates and defaults to UTC when both are omitted. `date` parses the supplied date, or returns today in UTC when omitted. The `timezone` tool also accepts `datetime` and `to`. Every lookup returns the JSON the API serves.
+Full mode includes `discover` for tool metadata and `preflight` for authenticated task estimates. `ip_self` is local only. `time` returns current local time and Unix seconds. It accepts a timezone or coordinates and defaults to UTC when both are omitted. `date` parses the supplied date, or returns today in UTC when omitted. The `timezone` tool also accepts `datetime` and `to`. Every lookup returns the JSON the API serves.
 
 Tools follow the lookup names: `country_states`, `city_search`, `postal_nearby`, `address`, `address_search`, `company_id`, `company_search`, `email`, `card`, `industry`, `industry_search`, `dns`, `asn`, `currency_rate`, and the rest. Text searches take `query`. Company directory search supports one name/domain/ticker/identifier selector or country/exact-SIC discovery filters.
 
