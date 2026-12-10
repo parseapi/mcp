@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.0
+
+- Select HTTP API 2.4.0 in stdio and HTTP. The tools follow the new response and pagination contracts. Check saved tool inputs and response readers before upgrading.
+
 ## 1.14.4 — 2026-12-08
 
 - Use the canonical /agent routes for preflight and task tools, and use those route names in the operation catalog. Tool names, tool inputs and the API 2.2 pin are unchanged.

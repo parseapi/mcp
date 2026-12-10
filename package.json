@@ -1,61 +1,61 @@
 {
-	"name": "parseapi-mcp",
-	"version": "1.14.4",
-	"mcpName": "com.parseapi/mcp",
-	"description": "Official ParseAPI MCP server. Look up places, addresses, company numbers, email, phone, weather, dates and more.",
-	"keywords": [
-		"parseapi",
-		"mcp",
-		"model context protocol",
-		"agents",
-		"geolocation",
-		"email validation",
-		"weather"
-	],
-	"license": "MIT",
-	"author": "ParseAPI <hello@parseapi.com> (https://parseapi.com)",
-	"homepage": "https://parseapi.com",
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/parseapi/mcp.git"
-	},
-	"bugs": {
-		"url": "https://github.com/parseapi/mcp/issues"
-	},
-	"type": "module",
-	"bin": {
-		"parseapi-mcp": "./dist/stdio.js"
-	},
-	"exports": {
-		".": "./dist/registry.js",
-		"./http": "./dist/http.js"
-	},
-	"files": [
-		"dist"
-	],
-	"engines": {
-		"node": ">=20"
-	},
-	"scripts": {
-		"catalog:sync": "node scripts/sync-agent-catalog.mjs",
-		"catalog:check": "node scripts/sync-agent-catalog.mjs --check",
-		"eval:agents": "npm run build && node eval/run.mjs --self-test",
-		"build": "tsup",
-		"typecheck": "tsc --noEmit",
-		"smoke": "npm run build && node smoke/smoke.mjs",
-		"serve": "npm run build && node dist/http.js",
-		"test": "npm run build && node --test test/*.test.mjs",
-		"prepublishOnly": "npm run typecheck && npm test"
-	},
-	"dependencies": {
-		"@modelcontextprotocol/node": "^2.0.0",
-		"@modelcontextprotocol/server": "^2.0.0",
-		"@parseapi/sdk": "1.16.1",
-		"zod": "^4.0.0"
-	},
-	"devDependencies": {
-		"@types/node": "^22.20.7",
-		"tsup": "^9.0.0",
-		"typescript": "^7.0.2"
-	}
+  "name": "parseapi-mcp",
+  "version": "1.15.0",
+  "mcpName": "com.parseapi/mcp",
+  "description": "Official ParseAPI MCP server. Look up places, addresses, company numbers, email, phone, weather, dates and more.",
+  "keywords": [
+    "parseapi",
+    "mcp",
+    "model context protocol",
+    "agents",
+    "geolocation",
+    "email validation",
+    "weather"
+  ],
+  "license": "MIT",
+  "author": "ParseAPI <hello@parseapi.com> (https://parseapi.com)",
+  "homepage": "https://parseapi.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/parseapi/mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/parseapi/mcp/issues"
+  },
+  "type": "module",
+  "bin": {
+    "parseapi-mcp": "./dist/stdio.js"
+  },
+  "exports": {
+    ".": "./dist/registry.js",
+    "./http": "./dist/http.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "catalog:sync": "node scripts/sync-agent-catalog.mjs",
+    "catalog:check": "node scripts/sync-agent-catalog.mjs --check",
+    "eval:agents": "npm run build && node eval/run.mjs --self-test",
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "smoke": "npm run build && node smoke/smoke.mjs",
+    "serve": "npm run build && node dist/http.js",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "prepublishOnly": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/node": "^2.0.0",
+    "@modelcontextprotocol/server": "^2.0.0",
+    "@parseapi/sdk": "1.17.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsup": "^9.0.0",
+    "typescript": "^7.0.2"
+  }
 }

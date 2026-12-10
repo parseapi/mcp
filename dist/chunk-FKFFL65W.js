@@ -2071,7 +2071,7 @@ function registerBulk(server, key, transport) {
 // package.json
 var package_default = {
   name: "parseapi-mcp",
-  version: "1.14.3",
+  version: "1.15.0",
   mcpName: "com.parseapi/mcp",
   description: "Official ParseAPI MCP server. Look up places, addresses, company numbers, email, phone, weather, dates and more.",
   keywords: [
@@ -2121,7 +2121,7 @@ var package_default = {
   dependencies: {
     "@modelcontextprotocol/node": "^2.0.0",
     "@modelcontextprotocol/server": "^2.0.0",
-    "@parseapi/sdk": "1.16.0",
+    "@parseapi/sdk": "1.17.0",
     zod: "^4.0.0"
   },
   devDependencies: {
