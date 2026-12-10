@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.1 — 2026-12-10
+
+- Company search accepts a four-digit SIC code in `industry`. Existing callers may still pass `industry_type: "sic"`. HTTP API 2.4.0 and SDK 1.17.0 remain selected.
+
 ## 1.15.0
 
 - Select HTTP API 2.4.0 in stdio and HTTP. The tools follow the new response and pagination contracts. Check saved tool inputs and response readers before upgrading.

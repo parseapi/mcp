@@ -1,6 +1,6 @@
 # parseapi-mcp
 
-MCP `1.15.0` uses HTTP API `2.4.0` and pins `@parseapi/sdk` to `1.17.0`.
+MCP `1.15.1` uses HTTP API `2.4.0` and pins `@parseapi/sdk` to `1.17.0`.
 
 Official ParseAPI MCP server. Look up places, addresses, companies, email, phone, weather, timezones, dates and more from your AI agent.
 
@@ -35,14 +35,14 @@ CI and headless setups skip the browser with a key from [parseapi.com](https://p
 
 ## Local
 
-Install or run `parseapi-mcp@1.15.0` for HTTP API 2.4.0. The npm `api24` tag selects this release.
+Install or run `parseapi-mcp@1.15.1` for HTTP API 2.4.0. The npm `api24` tag selects this release.
 
 ```json
 {
   "mcpServers": {
     "parseAPI": {
       "command": "npx",
-      "args": ["-y", "parseapi-mcp@1.15.0"],
+      "args": ["-y", "parseapi-mcp@1.15.1"],
       "env": { "PARSEAPI_KEY": "your-api-key" }
     }
   }
