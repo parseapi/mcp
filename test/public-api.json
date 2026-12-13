@@ -198,6 +198,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "city": {
+          "pattern": "^city_[23456789abcdefghjkmnpqrstuvwxyz]{12}$",
+          "type": "string"
+        },
         "id": {
           "pattern": "^city_[23456789abcdefghjkmnpqrstuvwxyz]{12}$",
           "type": "string"
@@ -208,9 +212,6 @@
           "type": "string"
         }
       },
-      "required": [
-        "id"
-      ],
       "type": "object"
     },
     "annotations": {
@@ -222,6 +223,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "city": {
+          "pattern": "^city_[23456789abcdefghjkmnpqrstuvwxyz]{12}$",
+          "type": "string"
+        },
         "cursor": {
           "type": "string"
         },
@@ -240,9 +245,6 @@
           "type": "integer"
         }
       },
-      "required": [
-        "id"
-      ],
       "type": "object"
     },
     "annotations": {
@@ -278,6 +280,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "city": {
+          "pattern": "^city_[23456789abcdefghjkmnpqrstuvwxyz]{12}$",
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
@@ -287,9 +293,6 @@
           "type": "string"
         }
       },
-      "required": [
-        "id"
-      ],
       "type": "object"
     },
     "annotations": {
@@ -430,6 +433,10 @@
           "type": "boolean"
         },
         "bbox": {
+          "type": "string"
+        },
+        "city": {
+          "pattern": "^city_[23456789abcdefghjkmnpqrstuvwxyz]{12}$",
           "type": "string"
         },
         "countries": {
@@ -928,6 +935,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "city": {
+          "pattern": "^city_[23456789abcdefghjkmnpqrstuvwxyz]{12}$",
+          "type": "string"
+        },
         "cursor": {
           "type": "string"
         },
@@ -946,9 +957,6 @@
           "type": "integer"
         }
       },
-      "required": [
-        "id"
-      ],
       "type": "object"
     },
     "annotations": {
@@ -960,14 +968,15 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "company": {
+          "minLength": 1,
+          "type": "string"
+        },
         "id": {
           "minLength": 1,
           "type": "string"
         }
       },
-      "required": [
-        "id"
-      ],
       "type": "object"
     },
     "annotations": {

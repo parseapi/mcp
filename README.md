@@ -1,8 +1,18 @@
 # parseapi-mcp
 
-MCP `1.15.1` uses HTTP API `2.4.0` and pins `@parseapi/sdk` to `1.17.0`.
+Version 1.16.0 selects HTTP API 2.5.0. Existing installations keep their version.
 
 Official ParseAPI MCP server. Look up places, addresses, companies, email, phone, weather, timezones, dates and more from your AI agent.
+
+## Follow an IP to its city
+
+In HTTP 2.5.0, an IP result with city detail includes `city_name` for display and `city` for lookup. Pass a non-null `city` directly to the City lookup. The City response returns the same key in `city` and the display name in `name`. When only the name is known, `city` is null. Free keyed IP lookups omit both fields. HTTP 2.4.0 callers continue to receive the IP label in `city` and the City key in `id`.
+
+In 2.5, Address, Carrier and company addresses also use `city_name` for display and `city` for lookup. Carrier describes the number’s rate center. A null key means there is no verified link. Point uses `nearest.city`, Time uses `location.city`, and capitals and county seats use `capital.city` and `seat.city`. City lists use `city` and `parent.city`. Company profiles, search results and lookup choices use `company`. Follow `parent.company` for the parent profile. Earlier clients keep their existing fields.
+
+On an ambiguous lookup, use the selected match’s `city` or `company` to fetch the full record.
+
+Postal 2.5 uses the same City key. For example, `/postal/1011AB?country=NL` returns `city: "city_9zs9vgmwsdqp"` and `city_name: "Amsterdam"`. Display `city_name` or its native form, `city_name_local`. A null key means the locality has no verified City link. Nearby results, distance endpoints and individual choices on shared postcodes also use `city` and `city_name`. In 2.4, Postal uses `city` for the label and `city_local` for its native form.
 
 ## Hosted
 
@@ -35,14 +45,14 @@ CI and headless setups skip the browser with a key from [parseapi.com](https://p
 
 ## Local
 
-Install or run `parseapi-mcp@1.15.1` for HTTP API 2.4.0. The npm `api24` tag selects this release.
+Run `parseapi-mcp@1.16.0` for HTTP API 2.5.0 with `@parseapi/sdk@1.18.0`.
 
 ```json
 {
   "mcpServers": {
     "parseAPI": {
       "command": "npx",
-      "args": ["-y", "parseapi-mcp@1.15.1"],
+      "args": ["-y", "parseapi-mcp@1.16.0"],
       "env": { "PARSEAPI_KEY": "your-api-key" }
     }
   }
@@ -51,7 +61,7 @@ Install or run `parseapi-mcp@1.15.1` for HTTP API 2.4.0. The npm `api24` tag sel
 
 ## API versions
 
-Both stdio and HTTP send `X-API-Version: 2.4.0` on API tool calls, including retries. Discovery reports the same version. The hosted service uses its deployed package.
+Both stdio and HTTP send `X-API-Version: 2.5.0` on API tool calls, including retries. Discovery reports the same version. The hosted service uses its deployed package.
 
 For local stdio, pin the MCP package version in your application configuration and test the new release before deploying it. A future major MCP upgrade can select a newer API contract. There is no version argument to add to individual tool calls. The hosted service uses the API contract supported by its deployed MCP release.
 
@@ -90,7 +100,7 @@ Example tool arguments:
 | `country_states` | `{"code":"US"}` |
 | `address_search` | `{"query":"1600 Pennsylvania","country":"US","city":"Washington","state":"DC"}` |
 | `company_search` | `{"query":"Cloudflare","country":"US"}` |
-| `company_id` | `{"id":"co_xw3f22es6cjq"}` |
+| `company_id` | `{"company":"co_xw3f22es6cjq"}` |
 | `time` | `{}` (UTC now) |
 | `time` | `{"timezone":"America/New_York","datetime":"2026-09-05T09:00:00","to":"Asia/Tokyo"}` |
 | `time` | `{"lat":40.71,"lon":-74.01}` |
@@ -114,7 +124,7 @@ Australian `postal` lookup returns core `localities` with suburb choices (`city`
 
 Address lookup returns standardized components and registration status for the US and France. `address_search` also accepts `postal` and `ip` to narrow or rank matches. French search needs `country: "FR"` and either `postal` or `city`.
 
-Call `company_search` with one selector such as `query`, `domain`, `ticker` or `identifier`. Use `exchange` with a ticker and `authority` with an identifier. Pass the chosen ID to `company_id`. To continue a search, take the `cursor` query value from the returned `next` path and repeat the same search options. The last page has `next: null`. Eligible profiles include available fields such as `founded` (year), `social_profiles` and dated employee counts. Use identifier search for national registration numbers.
+Call `company_search` with one selector such as `query`, `domain`, `ticker` or `identifier`. Use `exchange` with a ticker and `authority` with an identifier. Pass the chosen `company` to `company_id`. Earlier City and Company calls using `id` still work. Supply one spelling per call. To continue a search, take the `cursor` query value from the returned `next` path and repeat the same search options. The last page has `next: null`. Eligible profiles include available fields such as `founded` (year), `social_profiles` and dated employee counts. Use identifier search for national registration numbers.
 
 For discovery without an identity selector, supply `country` or both `industry` and `industry_type`. For example: `{ "country": "US", "industry": "0700", "industry_type": "sic" }`. SIC is the supported namespace; its exact four-digit code stays a string. Empty requests, incomplete industry pairs and multiple selectors are rejected. Country means the profile country. Filters intersect, unknown values do not match, and the same filters and limit must accompany a returned cursor. Filter-only candidates carry `match: { "field": "filters", "value": null }`.
 
@@ -164,7 +174,7 @@ Set `PARSEAPI_KEY` in the process environment for lookups. Compact mode groups n
 
 `lookup` uses the same input validation, cancellation, version pin, SDK and billing behavior as the named tools. It executes one operation and cannot run arbitrary code or request arbitrary URLs. Full mode is the default and preserves existing named lookup calls. The same process setting supports self-hosted HTTP.
 
-The policy source for this release is the API’s `src/route/help/agent-catalog-2.4.json`. Mini guides contain ordinary HTTP instructions; MCP keeps the tool policies and schemas. Frozen API 1.0.0 help stays unchanged. In a ParseAPI workspace, run `npm run catalog:sync` to copy a reviewed policy change, then `npm run catalog:check`. An independent checkout can pass `-- --source /path/to/api`. Package builds use the checked-in copy and do not need the API checkout or a network request.
+The policy source for this release is the API’s `src/route/help/agent-catalog-2.5.json`. Mini guides contain ordinary HTTP instructions; MCP keeps the tool policies and schemas. Frozen API 1.0.0 help stays unchanged. In a ParseAPI workspace, run `npm run catalog:sync` to copy a reviewed policy change, then `npm run catalog:check`. An independent checkout can pass `-- --source /path/to/api`. Package builds use the checked-in copy and do not need the API checkout or a network request.
 
 ## Bulk files
 
@@ -300,7 +310,7 @@ Search defaults to prefix matching. Exact and fuzzy matching are explicit; fuzzy
 
 Reviewed children, ancestors and siblings use canonical lists with partial relationship coverage. Empty data does not prove there are no geographic relatives. Children/siblings accept page controls; ancestors do not. Distance reports great-circle kilometers and miles between stored centers: zero is known zero, null is unknown, and it does not imply travel time or containment.
 
-An ambiguous City name returns HTTP 409 `ambiguous_city` with `matches`. Ask the caller to choose a place. Use its ID in `city_id` or `city_nearby`, or repeat the name lookup with a narrower geographic scope.
+An ambiguous City name returns HTTP 409 `ambiguous_city` with `matches`. Ask the caller to choose a place. Pass the selected `city` as the `city` argument to `city_id` or `city_nearby`, or repeat the name lookup with a narrower geographic scope.
 
 
 Coverage by country and available fields is described at https://parseapi.com/city#coverage.

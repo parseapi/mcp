@@ -4,14 +4,15 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "company": {
+          "minLength": 1,
+          "type": "string"
+        },
         "id": {
           "minLength": 1,
           "type": "string"
         }
       },
-      "required": [
-        "id"
-      ],
       "type": "object"
     }
   },

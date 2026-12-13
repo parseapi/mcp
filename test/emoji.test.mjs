@@ -51,7 +51,7 @@ for (const transport of ['stdio', 'http']) {
 			assert.deepEqual(Object.fromEntries(calls[4].url.searchParams),{text:'x 👍🏿 👍🏿',lang:'fr'});
 			assert.equal(calls[4].init.method??'GET','GET');
 			assert.equal(calls[4].init.body,undefined);
-			assert.equal(new Headers(calls[4].init.headers).get('X-API-Version'),'2.4.0');
+			assert.equal(new Headers(calls[4].init.headers).get('X-API-Version'),'2.5.0');
 			assert.equal(calls.length,5);
 		});
 	}

@@ -8,7 +8,7 @@ for (const transport of ['stdio', 'http']) for (const mode of ['full', 'compact'
   const county={county:'E09000033',iso_code:'GB-WSM',name:'City of Westminster',type:'district',population:0,property_tax:null};
   t.mock.method(globalThis,'fetch',async(input,init)=>{
    const url=new URL(String(input));calls.push(url.pathname);
-   assert.equal(new Headers(init?.headers).get('X-API-Version'),'2.4.0');
+   assert.equal(new Headers(init?.headers).get('X-API-Version'),'2.5.0');
    return Response.json(url.pathname.endsWith('/counties')?{state:'ENG',country:'GB',counties:[county]}:county);
   });
   const rpc=await connect('fixture',transport,{mode});t.after(()=>rpc.close());

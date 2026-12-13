@@ -203,7 +203,7 @@ for (const [name, args, pathname, query = {}] of cases) {
 		assert.ok(init.signal instanceof AbortSignal);
 		const headers = new Headers(init.headers);
 		assert.equal(headers.get('x-api-key'), 'test_key');
-		assert.equal(headers.get('x-api-version'), '2.4.0');
+		assert.equal(headers.get('x-api-version'), '2.5.0');
 		assert.equal(headers.has('parse-version'), false);
 		if (name === 'useragent') assert.match(headers.get('user-agent'), /^parseapi-node\//);
 	});
@@ -219,7 +219,7 @@ for (const transport of ['stdio', 'http']) {
 		for (const { url, init } of calls) {
 			assert.equal(url.pathname, '/country/US');
 			assert.equal(url.search, '');
-			assert.equal(new Headers(init.headers).get('x-api-version'), '2.4.0');
+			assert.equal(new Headers(init.headers).get('x-api-version'), '2.5.0');
 			assert.equal(new Headers(init.headers).get('x-api-key'), 'test_key');
 			assert.equal(init.redirect, 'manual');
 		}
@@ -439,4 +439,24 @@ test('Emoji conversion supplies CLDR when the tool caller omits a dictionary', a
 	const result = await rpc.call('emoji_convert', { text: ':thumbs_up:', direction: 'to_emoji' });
 	assert.equal(body(result).text, '👍');
 	assert.equal(url.searchParams.get('shortcode_source'), 'cldr');
+});
+
+test('resource keys and legacy IDs route identically and cannot be mixed', async t => {
+	const { rpc, calls } = await setup(t);
+	for (const name of ['city_id', 'city_ancestors', 'city_children', 'city_siblings', 'city_nearby', 'company_id']) {
+		const key = name === 'company_id' ? 'company' : 'city';
+		const id = key === 'company' ? 'co_xw3f22es6cjq' : 'city_mb8mbqrkz8zb';
+		const before = calls.length;
+		for (const args of [{ [key]: id }, { id }]) {
+			const result = await rpc.call(name, args);
+			assert.equal(result.result?.isError, undefined, JSON.stringify(result));
+		}
+		assert.equal(calls.length, before + 2);
+		assert.equal(calls[before].url.href, calls[before + 1].url.href);
+		for (const args of [{}, { [key]: id, id }]) {
+			const result = await rpc.call(name, args);
+			assert.ok(result.error || result.result?.isError);
+		}
+		assert.equal(calls.length, before + 2);
+	}
 });

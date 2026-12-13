@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0
+
+Select HTTP API 2.5.0. Read IP and Postal labels from `city_name` and native Postal labels from `city_name_local`. Pass a non-null `city` to City. Read the City key from `city` instead of `id`.
+
 ## 1.15.1 — 2026-12-10
 
 - Company search accepts a four-digit SIC code in `industry`. Existing callers may still pass `industry_type: "sic"`. HTTP API 2.4.0 and SDK 1.17.0 remain selected.

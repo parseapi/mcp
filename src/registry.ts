@@ -9,7 +9,7 @@ import { registerBulk } from './bulk.js';
 
 import packageJson from '../package.json' with { type: 'json' };
 export const VERSION = packageJson.version;
-const API_VERSION = '2.4.0';
+const API_VERSION = '2.5.0';
 const AU_POSTAL_NOTICE = 'Incorporates or developed using G-NAF © Geoscape Australia licensed by the Commonwealth of Australia under the Open Geo-coded National Address File (G-NAF) End User Licence Agreement. Geographic choices are not mailing-address verification. Source, adaptations and licence: https://parseapi.com/legal/attribution#postal-au';
 
 type Client = ReturnType<typeof parseAPI>;
@@ -30,6 +30,9 @@ const titleWords: Record<string, string> = {
 };
 
 const cityRelationId = z.string().regex(/^city_[23456789abcdefghjkmnpqrstuvwxyz]{12}$/).describe('Stable City ID selected from a lookup or search.');
+const cityKeys = { city: cityRelationId.optional(), id: cityRelationId.optional().describe('Legacy alias for city. Supply only one.') };
+const oneCity = (a: { city?: string | undefined; id?: string | undefined }) => (a.city === undefined) !== (a.id === undefined);
+
 const cityScope = {
 	type: z.string().min(1).max(60).optional().describe('Stored place type, such as city or ward; filters eligible places without inferring legal status.'),
 	level: z.enum(['municipality', 'subdivision', 'locality', 'metropolitan_area']).optional().describe('Reviewed place level. Unreviewed places do not match; requires City foundation readiness.'),
@@ -173,7 +176,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'country',
-		'Country everyday reference: name, name_full, name_local, demonym, iso_alpha3 and iso_numeric identifiers, continent, region and subregion, currency, languages, calling code, flag, timezones, borders, bloc memberships, capital object (name, latitude, longitude), postal_format guidance and postal_regex syntax checking on every plan. Postal patterns do not establish assignment or deliverability. Paid plans automatically include population, total area and national statistics (gdp_usd, gdp_per_capita_usd, population_growth_percent, urban_population_percent and internet_users_percent), geography including elevation_average in meters, and a tax reference object (name, rate) and locale conventions. Unknown values stay null.',
+		'Use capital.city to open the capital when linked. The capital name and coordinates remain available independently. Country everyday reference: name, name_full, name_local, demonym, iso_alpha3 and iso_numeric identifiers, continent, region and subregion, currency, languages, calling code, flag, timezones, borders, bloc memberships, capital object (name, latitude, longitude), postal_format guidance and postal_regex syntax checking on every plan. Postal patterns do not establish assignment or deliverability. Paid plans automatically include population, total area and national statistics (gdp_usd, gdp_per_capita_usd, population_growth_percent, urban_population_percent and internet_users_percent), geography including elevation_average in meters, and a tax reference object (name, rate) and locale conventions. Unknown values stay null.',
 		{ code: iso2('country code') },
 		(c, a, request) => c.country(a.code, request)
 	);
@@ -185,7 +188,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'state',
-		'Look up a state or province by code or name, with its full iso_code identifier. Paid plans include its demographic and tax profile automatically. Pass country to resolve a colliding code.',
+		'Use capital.city to open the capital when linked. The capital name and coordinates remain available independently. Look up a state or province by code or name, with its full iso_code identifier. Paid plans include its demographic and tax profile automatically. Pass country to resolve a colliding code.',
 		{
 			code: z.string().describe('State code or name, e.g. colorado, NC'),
 			country: countryOpt,
@@ -225,9 +228,9 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	}
 	tool(
 		'city',
-		'Resolve a city name to coordinates, timezone and administrative context. Paid plans include demographic and geographic detail automatically. For ambiguous names, choose an ID from matches or narrow the lookup by country and state.',
+		'Resolve a City key from IP.city or a city name to coordinates, timezone and administrative context. Paid plans include demographic and geographic detail automatically. For ambiguous names, choose an ID from matches or narrow the lookup by country and state.',
 		{
-			name: z.string().describe('City name, e.g. charlotte'),
+			name: z.string().describe('City key or name, e.g. city_9zs9vgmwsdqp or Amsterdam'),
 			country: countryOpt,
 			state: z.string().optional().describe('State code to disambiguate, e.g. NC'),
 			...cityScope, aliases: cityAliases,
@@ -237,8 +240,9 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	tool(
 		'city_id',
 		'Resolve a stable city id. Paid plans include the city profile automatically.',
-		{ id: z.string().describe('Stable city id, e.g. city_mb8mbqrkz8zb') },
-		(c, a, request) => c.city.get(a.id, request)
+		{ city: cityRelationId.optional(), id: z.string().optional().describe('Legacy alias for city.') },
+		(c, a, request) => c.city.get((a.city ?? a.id)!, request),
+		schema => schema.refine(oneCity, { message: "Supply city once." })
 	);
 	tool(
 		'city_search',
@@ -263,7 +267,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		'Find cities near a name or a selected City ID. Read distances and the next path. Paid plans include the profile inside each returned city automatically.',
 		{
 			name: z.string().min(1).optional().describe('Anchor city name, e.g. Denver'),
-			id: cityRelationId.optional(),
+			...cityKeys,
 			country: countryOpt,
 			state: z.string().optional().describe('State code to disambiguate the anchor'),
 			...cityScope, aliases: cityAliases, ...cityCollectionFilters,
@@ -275,12 +279,13 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		(c, a, request) => {
 			const options = { ...request, ...cityCollectionArguments(a), type: a.type, level: a.level,
 				radius: a.radius, unit: a.unit, limit: a.limit };
-			return a.id
-				? c.city.nearby({ id: a.id }, options)
+			const city = a.city ?? a.id;
+			return city
+				? c.city.nearby({ id: city }, options)
 				: c.city.nearby(a.name!, { ...options, country: a.country, state: a.state, aliases: a.aliases || undefined });
 		},
-		schema => schema.refine(a => (a.name === undefined) !== (a.id === undefined), { message: 'Choose one anchor, name or id.' })
-			.refine(a => !a.id || (a.country === undefined && a.state === undefined && a.aliases === undefined),
+		schema => schema.refine(a => [a.name, a.city, a.id].filter(v => v !== undefined).length === 1, { message: 'Choose one anchor, name or city.' })
+			.refine(a => !(a.city ?? a.id) || (a.country === undefined && a.state === undefined && a.aliases === undefined),
 				{ message: 'Country, state and aliases select a named anchor. Use countries to filter nearby results.' })
 	);
 
@@ -309,12 +314,12 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		(c, a, request) => c.city.nearbyCoordinates(a.lat, a.lon, { ...request, ...cityCollectionArguments(a), country: a.country, state: a.state, type: a.type, level: a.level, radius: a.radius, unit: a.unit, limit: a.limit })
 	);
 
-	const cityRelationOptions = { id: cityRelationId,
+	const cityRelationOptions = { ...cityKeys,
 		limit: z.number().int().min(1).max(50).optional().describe('Maximum records per page.'),
 		cursor: cityCollectionFilters.cursor };
-	tool('city_children', 'List reviewed immediate children of a City id. Returns a canonical list with partial coverage. It does not infer missing relationships.', cityRelationOptions, (c, a, request) => c.city.children(a.id, { ...request, limit: a.limit, cursor: a.cursor }));
-	tool('city_ancestors', 'Follow reviewed parents of a City id, immediate parent first. Returns a canonical list with partial coverage; an empty list does not prove the city has no administrative parent.', { id: cityRelationId }, (c, a, request) => c.city.ancestors(a.id, request));
-	tool('city_siblings', 'List reviewed places sharing the selected City id’s immediate parent. Returns a canonical list with parent_id and partial coverage.', cityRelationOptions, (c, a, request) => c.city.siblings(a.id, { ...request, limit: a.limit, cursor: a.cursor }));
+	tool('city_children', 'List reviewed immediate children of a City id. Returns a canonical list with partial coverage. It does not infer missing relationships.', cityRelationOptions, (c, a, request) => c.city.children((a.city ?? a.id)!, { ...request, limit: a.limit, cursor: a.cursor }), schema => schema.refine(oneCity, { message: "Supply city once." }));
+	tool('city_ancestors', 'Follow reviewed parents of a City id, immediate parent first. Returns a canonical list with partial coverage; an empty list does not prove the city has no administrative parent.', cityKeys, (c, a, request) => c.city.ancestors((a.city ?? a.id)!, request), schema => schema.refine(oneCity, { message: "Supply city once." }));
+	tool('city_siblings', 'List reviewed places sharing the selected City id’s immediate parent. Returns a canonical list with parent.city when known and partial coverage.', cityRelationOptions, (c, a, request) => c.city.siblings((a.city ?? a.id)!, { ...request, limit: a.limit, cursor: a.cursor }), schema => schema.refine(oneCity, { message: "Supply city once." }));
 	tool('city_distance', 'Great-circle kilometers and miles between two stored City centers. Unknown coordinates return null; this is not travel distance or boundary containment.', { from: cityRelationId, to: cityRelationId }, (c, a, request) => c.city.distance(a.from, a.to, request));
 
 	tool(
@@ -349,7 +354,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'address',
-		'Look up a US or French street address: house number, street, unit, city, state, postal code and registration status. Registration does not establish deliverability or verify an apartment. On supported US results, electoral includes the district code, name and Congress number on eligible plans; existing account access applies.',
+		'Use city for a verified mailing locality and city_name for the label. Suggestions follow the same rule. The city query still accepts text and echoes as city_name. Look up a US or French street address: house number, street, unit, city, state, postal code and registration status. Registration does not establish deliverability or verify an apartment. On supported US results, electoral includes the district code, name and Congress number on eligible plans; existing account access applies.',
 		{
 			address: z.string().describe('Street address, e.g. 1600 Pennsylvania Ave NW, Washington, DC 20500'),
 			country: z.string().optional().describe('Country: US or FR. Use FR or a written France suffix for France. Defaults to US.'),
@@ -358,12 +363,12 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'address_search',
-		'Search street addresses from a partial address. Prefer postal, or city and state, from the form. An optional end-user IP hints at locality. Empty results explain themselves with reason: more_input, missing_context or no_matches. With suggestions reason is null. Operational failures use API errors. French search requires country FR and either postal or city.',
+		'Use city for a verified mailing locality and city_name for the label. Suggestions follow the same rule. The city query still accepts text and echoes as city_name. Search street addresses from a partial address. Prefer postal, or city and state, from the form. An optional end-user IP hints at locality. Empty results explain themselves with reason: more_input, missing_context or no_matches. With suggestions reason is null. Operational failures use API errors. French search requires country FR and either postal or city.',
 		{
 			query: z.string().describe('Partial street address, e.g. 1600 Pennsylvania'),
 			country: z.string().optional().describe('Country: US or FR. Defaults to US.'),
 			postal: z.string().optional().describe('Postal code from the address form, preferred for locality context'),
-			city: z.string().optional().describe('City filter'),
+			city: z.string().optional().describe('Mailing city name filter'),
 			state: z.string().optional().describe('State code filter'),
 			ip: z.string().optional().describe('End-user IP locality hint for server-side calls. Prefer explicit form context.'),
 		},
@@ -371,13 +376,14 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'company_id',
-		'Look up a company directory profile by its stable co_ ID. Paid plans automatically include available legal details, identifiers, industry, business description, logo, other domains, social profiles, public business contacts, founding year and reported employees. Employee counts retain their measurement date, organization scope and measurement basis. Reported counts may be rounded. Unavailable details are omitted; source evidence stays internal. A website claim is not legal ownership proof. Search national registration numbers with company_search and identifier.',
-		{ id: z.string().min(1).describe('Stable company directory ID returned by company_search') },
-		(c, a, request) => c.company.get(a.id, request)
+		'Use company from a profile, search row or ambiguous match for the directory lookup. Follow parent.company when present. Each address has its own city and city_name. Look up a company directory profile by its stable co_ ID. Paid plans automatically include available legal details, identifiers, industry, business description, logo, other domains, social profiles, public business contacts, founding year and reported employees. Employee counts retain their measurement date, organization scope and measurement basis. Reported counts may be rounded. Unavailable details are omitted; source evidence stays internal. A website claim is not legal ownership proof. Search national registration numbers with company_search and identifier.',
+		{ company: z.string().min(1).optional().describe('Stable company returned by company_search'), id: z.string().min(1).optional().describe('Legacy alias for company.') },
+		(c, a, request) => c.company.get((a.company ?? a.id)!, request),
+		schema => schema.refine(a => (a.company === undefined) !== (a.id === undefined), { message: "Supply company once." })
 	);
 	tool(
 		'company_search',
-		'Find company directory candidates using at most one of query, domain, ticker or identifier, or discover by country or an exact SIC code. Returns companies and a nullable next request path without choosing a match. Eligible profile fields appear on each result. Keep the same selector, filters and limit when sending cursor. Empty listings do not establish private ownership.',
+		'Use company from a profile, search row or ambiguous match for the directory lookup. Follow parent.company when present. Each address has its own city and city_name. Find company directory candidates using at most one of query, domain, ticker or identifier, or discover by country or an exact SIC code. Returns companies and a nullable next request path without choosing a match. Eligible profile fields appear on each result. Keep the same selector, filters and limit when sending cursor. Empty listings do not establish private ownership.',
 		{
 			query: z.string().min(1).optional().describe('Company name search, sent as q'),
 			domain: z.string().min(1).optional().describe('Company website domain or URL'),
@@ -402,7 +408,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 
 	tool(
 		'point',
-		'Locate coordinates in their country, state, district and actual IANA timezone. Paid plans automatically include terrain and a compact nearest-city summary with its ID and distance; existing account access applies. The timezone ID stays in core. Nearest city is null when none is within 200 km.',
+		'Open nearest.city for the nearest stored place. Its distance is measured from your point. It can be outside the local boundary. Locate coordinates in their country, state, district and actual IANA timezone. Paid plans automatically include terrain and a compact nearest-city summary with its ID and distance; existing account access applies. The timezone ID stays in core. Nearest city is null when none is within 200 km.',
 		{ lat, lon },
 		(c, a, request) => c.point(a.lat, a.lon, request)
 	);
@@ -477,7 +483,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'carrier',
-		'Phone validation and formatting, plus current carrier, line type and burner flag. The single type field uses the provider observation when mapped; otherwise it retains the numbering-plan type. The complete result includes issuing city and state when known, within the same Carrier lookup unit, including Free allowance units. Timezone follows Phone plan access. Does not run Caller ID or HLR checks.',
+		'city_name describes the number’s rate center. city opens a verified City when available. Neither field locates the subscriber. Phone validation and formatting, plus current carrier, line type and burner flag. The single type field uses the provider observation when mapped; otherwise it retains the numbering-plan type. The complete result includes issuing city and state when known, within the same Carrier lookup unit, including Free allowance units. Timezone follows Phone plan access. Does not run Caller ID or HLR checks.',
 		{
 			number: z.string().describe('Phone number, e.g. +14155552671'),
 			country: iso2('country code for national-format numbers').optional(),
@@ -588,7 +594,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'time',
-		'Get the current clock or resolve a datetime in one source zone. Read datetime and unix. With to, read an ordered array of destination clocks. An ambiguous location includes choices; an unresolved source has no clock.',
+		'Use location.city for a resolved City. When several places match, choose a location.candidates[].city. Other location types omit the key. Get the current clock or resolve a datetime in one source zone. Read datetime and unix. With to, read an ordered array of destination clocks. An ambiguous location includes choices; an unresolved source has no clock.',
 		{
 			timezone: z.string().min(1).refine(zone => !['zones', 'help'].includes(zone.trim().toLowerCase()), { message: 'Time source must be an IANA timezone ID. Use time_zones to list IDs.' }).optional().describe('IANA timezone, e.g. America/New_York. Omit for UTC when all source selectors are absent'),
 			lat: lat.optional(),

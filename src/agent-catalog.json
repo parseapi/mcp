@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "api_version": "2.4.0",
+  "api_version": "2.5.0",
   "operations": {
     "email": {
       "operation": "email",
@@ -75,7 +75,7 @@
         "guidance": "Basic syntax and routing checks do not establish mailbox deliverability. Use email_verify explicitly for that metered operation."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/email/help",
+        "help": "https://api.parseapi.com/version/2.5.0/email/help",
         "guide": "https://parseapi.com/docs/email"
       }
     },
@@ -156,7 +156,7 @@
         "guidance": "An unknown registered value is a completed lookup. Respect quota errors and Retry-After."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/domain/help",
+        "help": "https://api.parseapi.com/version/2.5.0/domain/help",
         "guide": "https://parseapi.com/docs/domain"
       }
     },
@@ -237,7 +237,7 @@
         "guidance": "An empty records array and a DNS-name 404 are negative answers, not transient failures. Reuse records only within their remaining TTL; respect rate and quota errors."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/dns/help",
+        "help": "https://api.parseapi.com/version/2.5.0/dns/help",
         "guide": "https://parseapi.com/docs/dns"
       }
     },
@@ -309,7 +309,7 @@
         "guidance": "Do not retry solely because mx is empty. Use email for mail-route validation or dns for explicit A/AAAA records; respect rate and quota errors."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/mx/help",
+        "help": "https://api.parseapi.com/version/2.5.0/mx/help",
         "guide": "https://parseapi.com/docs/mx"
       }
     },
@@ -407,7 +407,7 @@
         "guidance": "Preserve unknowns and reported zero. Respect rate and quota errors."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/country/help",
+        "help": "https://api.parseapi.com/version/2.5.0/country/help",
         "guide": "https://parseapi.com/docs/country"
       }
     },
@@ -528,7 +528,7 @@
         "guidance": "Do not retry unresolved/ambiguous locations or rejected wall times automatically. Correct the input or choose a resolution. Retried calls with omitted at evaluate a later now; pin an explicit instant when repeatability matters."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/time/help",
+        "help": "https://api.parseapi.com/version/2.5.0/time/help",
         "guide": "https://parseapi.com/docs/time"
       }
     },
@@ -634,7 +634,7 @@
         "guidance": "Do not retry a successful unknown prefix or null fields to manufacture a match. Honor Retry-After; waits over five seconds return the API error without automatic retry."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/card/help",
+        "help": "https://api.parseapi.com/version/2.5.0/card/help",
         "guide": "https://parseapi.com/docs/card",
         "attribution": "https://parseapi.com/legal/attribution#bin"
       }
@@ -705,7 +705,7 @@
         "guidance": "Do not retry an empty match list automatically. Correct or broaden the identifier query."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/time/help",
+        "help": "https://api.parseapi.com/version/2.5.0/time/help",
         "guide": "https://parseapi.com/docs/time"
       }
     },
@@ -773,7 +773,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.5.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -841,7 +841,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.5.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -908,7 +908,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.5.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -963,7 +963,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.5.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -1030,7 +1030,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.5.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -1097,7 +1097,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.5.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -1159,7 +1159,7 @@
         "guidance": "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/emoji/help",
+        "help": "https://api.parseapi.com/version/2.5.0/emoji/help",
         "guide": "https://parseapi.com/docs/emoji"
       }
     },
@@ -1195,7 +1195,7 @@
       },
       "access": {
         "plans": "all",
-        "credentials": "Existing permitted API or app key; API 2.4.0",
+        "credentials": "Existing permitted API or app key; API 2.5.0",
         "effective_access": null,
         "preflight_and_tasks": "Unsupported by the current single-value preflight/task execution contract; use a direct collection lookup."
       },
@@ -1205,7 +1205,7 @@
         "Optional type and region; a region must be represented in every reached annual calendar"
       ],
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/holiday/help",
+        "help": "https://api.parseapi.com/version/2.5.0/holiday/help",
         "reference": "https://parseapi.com/docs/holiday"
       },
       "retry": {
@@ -1283,7 +1283,7 @@
         "effective_access": null
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/holiday/help",
+        "help": "https://api.parseapi.com/version/2.5.0/holiday/help",
         "reference": "https://parseapi.com/docs/holiday"
       },
       "retry": {
@@ -1323,7 +1323,7 @@
           },
           "access": {
             "plans": "all",
-            "credentials": "Existing permitted API or app key; API 2.4.0",
+            "credentials": "Existing permitted API or app key; API 2.5.0",
             "effective_access": null,
             "preflight_and_tasks": "Unsupported by the current single-value preflight/task execution contract; use a direct collection lookup."
           },
@@ -1333,7 +1333,7 @@
             "Optional type and region; a region must be represented in every reached annual calendar"
           ],
           "docs": {
-            "help": "https://api.parseapi.com/version/2.4.0/holiday/help",
+            "help": "https://api.parseapi.com/version/2.5.0/holiday/help",
             "reference": "https://parseapi.com/docs/holiday"
           },
           "retry": {
@@ -1437,7 +1437,7 @@
         "guidance": "A successful response with unknown facts is a completed result, not a reason to retry. Respect explicit unavailable errors and retry guidance."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/postal/help",
+        "help": "https://api.parseapi.com/version/2.5.0/postal/help",
         "guide": "https://parseapi.com/docs/postal"
       }
     },
@@ -1499,7 +1499,7 @@
         "guidance": "A successful response with unknown facts is a completed result, not a reason to retry. Respect explicit unavailable errors and retry guidance."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/postal/help",
+        "help": "https://api.parseapi.com/version/2.5.0/postal/help",
         "guide": "https://parseapi.com/docs/postal"
       }
     },
@@ -1560,15 +1560,15 @@
         "guidance": "A successful response with unknown facts is a completed result, not a reason to retry. Respect explicit unavailable errors and retry guidance."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/postal/help",
+        "help": "https://api.parseapi.com/version/2.5.0/postal/help",
         "guide": "https://parseapi.com/docs/postal"
       }
     },
     "city": {
       "operation": "city",
-      "endpoint": "GET /city/{name}",
+      "endpoint": "GET /city/{city}",
       "endpoints": {
-        "resource": "GET /city/id/{id}",
+        "resource": "GET /city/{city}",
         "typeahead": "GET /city?q={query}",
         "browse": "GET /city",
         "spelling": "GET /city/search?q={query}&match={exact|prefix|fuzzy}",
@@ -1593,14 +1593,14 @@
         "City is outside the supported operations for /agent/preflight and /agent/task"
       ],
       "required_context": [
-        "Store the own city_ ID from a selected response; do not substitute an upstream identifier or a display name",
+        "Use the city key from an IP, City record or ambiguous City match in GET /city/{city}. A name-only IP has city: null.",
         "Keep country and state codes together; state names are not valid state filters",
         "Use level=municipality for a reviewed whole municipality. Type retains source terminology.",
         "A 409 ambiguous_city response includes matches. Select a stable City ID or narrow the lookup.",
         "The next path carries the continuation and filters. A null next ends the page sequence."
       ],
       "response": {
-        "resource": "Lookup: complete ordinary City fields, including its id",
+        "resource": "Lookup: complete ordinary City fields, including the stable city key and display name in name",
         "collection": "Search and relation lists use cities. Nearby lookups use nearby. Paged results use next.",
         "geojson": "format=geojson: Feature or FeatureCollection; null geometry when coordinates are unavailable"
       },
@@ -1669,7 +1669,7 @@
         ]
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/city/help",
+        "help": "https://api.parseapi.com/version/2.5.0/city/help",
         "guide": "https://parseapi.com/docs/city",
         "selection": "https://parseapi.com/docs/city#choose-a-city",
         "continuity": "https://parseapi.com/docs/city#stable-ids"
@@ -1795,7 +1795,7 @@
         "guidance": "Do not infer a retry from null. Repeated completed checks consume additional verification units; a transport failure does not prove the previous attempt was unbilled. DNS failures can return 503 before mailbox verification."
       },
       "docs": {
-        "help": "https://api.parseapi.com/version/2.4.0/email/help",
+        "help": "https://api.parseapi.com/version/2.5.0/email/help",
         "guide": "https://parseapi.com/docs/email"
       }
     }
