@@ -1,22 +1,40 @@
-# parseapi-mcp
+# ParseAPI MCP Server
 
-Version 1.16.0 selects HTTP API 2.5.0. Existing installations keep their version.
+**One lookup. Or a whole file.**
 
-Official ParseAPI MCP server. Look up places, addresses, companies, email, phone, weather, timezones, dates and more from your AI agent.
+Verify contact details, research companies and enrich spreadsheets. All from the AI assistant you already use.
 
-## Follow an IP to its city
-
-In HTTP 2.5.0, an IP result with city detail includes `city_name` for display and `city` for lookup. Pass a non-null `city` directly to the City lookup. The City response returns the same key in `city` and the display name in `name`. When only the name is known, `city` is null. Free keyed IP lookups omit both fields. HTTP 2.4.0 callers continue to receive the IP label in `city` and the City key in `id`.
-
-In 2.5, Address, Carrier and company addresses also use `city_name` for display and `city` for lookup. Carrier describes the number’s rate center. A null key means there is no verified link. Point uses `nearest.city`, Time uses `location.city`, and capitals and county seats use `capital.city` and `seat.city`. City lists use `city` and `parent.city`. Company profiles, search results and lookup choices use `company`. Follow `parent.company` for the parent profile. Earlier clients keep their existing fields.
-
-On an ambiguous lookup, use the selected match’s `city` or `company` to fetch the full record.
-
-Postal 2.5 uses the same City key. For example, `/postal/1011AB?country=NL` returns `city: "city_9zs9vgmwsdqp"` and `city_name: "Amsterdam"`. Display `city_name` or its native form, `city_name_local`. A null key means the locality has no verified City link. Nearby results, distance endpoints and individual choices on shared postcodes also use `city` and `city_name`. In 2.4, Postal uses `city` for the label and `city_local` for its native form.
+[See ParseAPI in action](https://parseapi.com/mcp) · [Local setup](#local) · [Tools](#tools) · [Bulk files](#bulk-files) · [API versions](#api-versions)
 
 ## Hosted
 
-One URL, nothing to install. Add the server and sign in once in the browser. Free plan works.
+Add this server URL to your AI app and sign in with ParseAPI. You can start on the Free plan.
+
+```text
+https://mcp.parseapi.com
+```
+
+[ChatGPT](https://parseapi.com/mcp#chatgpt) · [Claude](https://parseapi.com/mcp#claude) · [Claude Code](https://parseapi.com/mcp#claude-code) · [Cursor](https://parseapi.com/mcp#cursor) · [VS Code](https://parseapi.com/mcp#vscode) · [Other apps](https://parseapi.com/mcp#mcp)
+
+### Try a lookup
+
+> Use ParseAPI to look up the capital of Japan.
+
+Open the ParseAPI tool call in your chat. The result should show **Tokyo**.
+
+### Try a file
+
+In an app that supports file transfers, attach a CSV with a column of phone numbers.
+
+> Which numbers in this file are mobile? Get a ParseAPI quote and wait for my approval before adding carriers and line types.
+
+Review the quote before starting. The finished CSV keeps your original rows and columns, with the results alongside them. [See a sample file and its results](https://parseapi.com/mcp#file-workflow).
+
+Lookups use the requests in your plan. Email verification and phone network checks have separate allowances. [Compare plans](https://parseapi.com/pricing) · [File pricing](https://parseapi.com/bulk#list-pricing)
+
+### Manual configuration
+
+For clients that use `mcpServers`, merge this entry into your configuration. VS Code uses a separate [setup guide](https://parseapi.com/mcp#vscode).
 
 ```json
 {
@@ -26,11 +44,7 @@ One URL, nothing to install. Add the server and sign in once in the browser. Fre
 }
 ```
 
-**Cursor:** [Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=parseAPI&config=eyJ1cmwiOiJodHRwczovL21jcC5wYXJzZWFwaS5jb20ifQ==)
-
-Repo-root `.mcp.json` is keyless on purpose. [cursor.directory](https://cursor.directory/plugins/parseapi) auto-detects it when you submit or refresh the listing.
-
-CI and headless setups skip the browser with a key from [parseapi.com](https://parseapi.com):
+For CI or a headless client, use a [secret API key](https://parseapi.com/dashboard/keys) in place of `your-api-key`. Keep the key out of chat and shared repositories.
 
 ```json
 {
@@ -44,6 +58,8 @@ CI and headless setups skip the browser with a key from [parseapi.com](https://p
 ```
 
 ## Local
+
+For a client that runs a local server over stdio, use Node.js 20 or later. Set `PARSEAPI_KEY` to your secret key in the client’s private configuration.
 
 Run `parseapi-mcp@1.16.0` for HTTP API 2.5.0 with `@parseapi/sdk@1.18.0`.
 
@@ -59,24 +75,6 @@ Run `parseapi-mcp@1.16.0` for HTTP API 2.5.0 with `@parseapi/sdk@1.18.0`.
 }
 ```
 
-## API versions
-
-Both stdio and HTTP send `X-API-Version: 2.5.0` on API tool calls, including retries. Discovery reports the same version. The hosted service uses its deployed package.
-
-For local stdio, pin the MCP package version in your application configuration and test the new release before deploying it. A future major MCP upgrade can select a newer API contract. There is no version argument to add to individual tool calls. The hosted service uses the API contract supported by its deployed MCP release.
-
-MCP packages older than 1.0.0 keep their existing behavior and use the team's default. Keep that default unchanged while older applications depend on it. Rolling back to a package without a version header restores the team default, so rollback only restores the old contract when that default has stayed unchanged. See [API versions and migration](https://parseapi.com/docs/versioning).
-
-## ISO identifiers
-
-Country uses `iso_alpha3` and `iso_numeric`, State uses the full
-`iso_code` such as `US-CA`, Language uses `iso_alpha3`, and Currency
-uses `iso_numeric`. County lookup and State county-list items include nullable
-`iso_code` for an exact recorded ISO 3166-2 assignment; unsupported assignments stay null. Primary `country`, `state`, `language` and `currency` codes
-keep their meaning. Results retain the selected API contract's exact keys,
-values, nulls and nesting. Earlier server contracts retain their earlier ISO
-spellings. Use the existing lookup methods for each resource.
-
 ## Tools
 
 Full mode includes `discover` for tool metadata and `preflight` for authenticated task estimates. `ip_self` is local only. `time` returns current local time and Unix seconds. It accepts a timezone or coordinates and defaults to UTC when both are omitted. `date` parses the supplied date, or returns today in UTC when omitted. The `timezone` tool also accepts `datetime` and `to`. Every lookup returns the JSON the API serves.
@@ -87,10 +85,11 @@ The existing `naics` and `naics_search` tools remain available as compatibility 
 
 Paid Industry profiles include classification `exclusions`, each with a description and linked codes. Generic exclusions can have no linked codes. Omitted or null exclusions in older responses remain unknown. Search results also include `match`: the matched `field` (`name`, `term` or `naics`) and `text`, plus `corrections` with `from` and `to` tokens for typo fallback. Corrections are empty for exact, plural and prefix matches. Direct code lookups omit `match`. Older responses may omit it.
 
-Example tool arguments:
+### Example tool arguments
 
 | Tool | Arguments |
 |---|---|
+| `country` | `{"code":"JP"}` |
 | `stack` | `{"domain":"example.com"}` (website technologies and versions by category) |
 | `domain` | `{"domain":"example.com"}` (registration status) |
 | `dns` | `{"domain":"example.com","type":"TXT"}` |
@@ -109,25 +108,40 @@ Example tool arguments:
 | `time` | `{"timezone":"America/New_York","datetime":"2026-11-01T01:30:00","to":"UTC","disambiguation":"later"}` |
 | `date` | `{"date":"03/04/2026","format":"dmy"}` |
 | `elevation` | `{"lat":35.2271,"lon":-80.8431}` |
-| `elevation` | `{"points":"35.2271,-80.8431|40.7128,-74.006"}` |
-| `elevation` | `{"path":"35.2271,-80.8431|35.5951,-82.5515","samples":100}` |
+| `elevation` | `{"points":"35.2271,-80.8431\|40.7128,-74.006"}` |
+| `elevation` | `{"path":"35.2271,-80.8431\|35.5951,-82.5515","samples":100}` |
+
+## Time and time zones
 
 Time uses `disambiguation` only for an offsetless `datetime` with `to`. The default `compatible` selects the earlier repeated time or advances a skipped time. `earlier` and `later` choose the respective instant. `reject` returns `ambiguous_time` for repeated times and `nonexistent_time` for skipped times. Prefer it for user-entered appointments. Ask for an explicit offset or the user's choice before retrying a rejected local time. Explicit offsets select an instant directly.
 
 Time includes `resolution` when a source wall time needs interpretation. Resolution reports `kind` (`unique`, `overlap` or `gap`), `policy`, signed `adjustment_seconds`, and chronological `alternatives` with exact local `datetime`, Unix seconds and UTC offset. Unique wall times have no alternatives. Explicit-offset timestamps, current clocks, non-conversion lookups and unknown source zones omit resolution.
 
+Time accepts one destination ID or an array of up to ten in `to`. A conversion returns an ordered `to` array, including duplicates. Unknown destination IDs return `not_found`. Use `time_zones` to find supported IDs. An empty search returns `zones: []`.
+
+`time` accepts one explicit IP, city, country, IATA airport, ICAO airport, port UN/LOCODE or address input. Country/state may narrow city or address. Address point lookup currently requires US country context. Port reference coverage is a reviewed subset of UN/LOCODE. Hosted calls never infer the user's IP from the server. Ambiguous or missing inputs return null clock fields and `location` candidates. Ask for the missing context or let the user choose rather than selecting a candidate silently.
+
+`time_zones` can filter by country, IANA area, exact offset, abbreviation, DST at an instant or DST occurrence during the UTC calendar year. It preserves explicit false filters. The result gives the evaluation `datetime` and a `zones` array of records. Abbreviations return candidate zones. Source clock profiles include standard and signed seasonal offsets plus actual DST-season transition boundaries. Negative seasonal adjustments and null boundaries retain their meaning.
+
+## Elevation
+
 Elevation accepts exactly one of `lat` and `lon`, `points`, or `path` with `samples`. A point list supports up to 512 coordinates as `lat,lon` pairs separated by `|`, or `enc:` followed by a Google encoded polyline, with at most 12000 characters. The `points` response array preserves input order and duplicate coordinates. Each sample includes meters, feet and grid resolution in meters. Unknown samples stay null. A list uses one pooled request, with JSON POST selected automatically for long URLs.
 
 A path uses the same string formats with 2-512 vertices and a required integer `samples` count from 2 to 512. The response `points` include both endpoints, spaced uniformly by cumulative great-circle distance along the path. Each segment follows the shortest arc. A segment with antipodal endpoints is rejected because it does not define a unique arc. A path uses one pooled request. `samples` is invalid with a single coordinate or a point list.
 
-Australian `postal` lookup returns core `localities` with suburb choices (`city`, `state`, `state_name`). Null or an omitted field means unknown, while `[]` means the reviewed reference has no eligible choices. A single choice can coexist with `city: null`. Ask for the user's suburb choice and preserve manual entry. These are geographic choices, not mailing-address verification. AU Postal tool results include a separate source notice after the JSON. [G-NAF source, adaptations and licence](https://parseapi.com/legal/attribution#postal-au).
+## Postal codes and addresses
+
+Australian `postal` results include suburb choices in `localities`. Display `city_name` and use a non-null `city` for lookup. Each choice also includes `state` and `state_name`. Null or an omitted field means unknown, while `[]` means the reviewed reference has no eligible choices. A single choice can have a null City key. Ask for the user's suburb choice and preserve manual entry. These are geographic choices, not mailing-address verification. AU Postal tool results include a separate source notice after the JSON. [G-NAF source, adaptations and licence](https://parseapi.com/legal/attribution#postal-au).
 
 Address lookup returns standardized components and registration status for the US and France. `address_search` also accepts `postal` and `ip` to narrow or rank matches. French search needs `country: "FR"` and either `postal` or `city`.
 
+## Company search
+
 Call `company_search` with one selector such as `query`, `domain`, `ticker` or `identifier`. Use `exchange` with a ticker and `authority` with an identifier. Pass the chosen `company` to `company_id`. Earlier City and Company calls using `id` still work. Supply one spelling per call. To continue a search, take the `cursor` query value from the returned `next` path and repeat the same search options. The last page has `next: null`. Eligible profiles include available fields such as `founded` (year), `social_profiles` and dated employee counts. Use identifier search for national registration numbers.
 
-For discovery without an identity selector, supply `country` or both `industry` and `industry_type`. For example: `{ "country": "US", "industry": "0700", "industry_type": "sic" }`. SIC is the supported namespace; its exact four-digit code stays a string. Empty requests, incomplete industry pairs and multiple selectors are rejected. Country means the profile country. Filters intersect, unknown values do not match, and the same filters and limit must accompany a returned cursor. Filter-only candidates carry `match: { "field": "filters", "value": null }`.
+To find companies by country or industry, pass `country`, `industry` or both. For example, `{"country":"US","industry":"0700"}` keeps the four-digit SIC code intact. The optional `industry_type` accepts `"sic"` only when you supply `industry`. Empty requests and multiple identity selectors are rejected. Country means the profile country. Filters intersect, unknown values do not match, and the same filters and limit must accompany a returned cursor. Filter-only candidates carry `match: { "field": "filters", "value": null }`.
 
+## Errors and retries
 
 Ordinary lookups retry up to twice after a transient failure. A valid `Retry-After` is honored when the wait is at most five seconds; longer waits return the API error immediately without retrying early. When the response supplies this header, the error includes `retry_after` with its original seconds or HTTP-date value. Metered lookups default to no retries. Cancelling a tool call cancels the pending SDK request.
 
@@ -204,37 +218,11 @@ The existing API key or OAuth connection owns these jobs. The website origin can
 
 ## Display language
 
-This source candidate adds optional `lang` to supported tools. For example,
-`country` accepts `{"code":"DE","lang":"fr"}`. It requires a matching API
-localization release, data, and JS SDK package; installing the existing published
-package does not activate it.
-
-Display names follow available source translations. IDs, native-name fields,
-numbers and input parsing stay unchanged. Omitted language keeps the default
-behavior. Holiday and prove tools have no new
-language argument.
-
-## Development
-
-```bash
-npm install
-npm run typecheck
-npm test          # builds and tests with mocked fetch and in-memory MCP
-npm run eval:agents # offline benchmark self-test, no model or live API calls
-npm run smoke     # stdio + http, includes live API authentication checks
-npm run serve     # http on :8080
-```
-
-Offline tests pin the public tool names and argument schemas in `test/public-api.json`, exercise every operation and query option, and verify errors, retries and cancellation. Review baseline changes as public API changes. Publishing runs typecheck and offline tests first.
-
-The [agent benchmark](eval/README.md) compares full and compact discovery on fixed tasks with synthetic API responses. Its scripted reference run verifies the harness and grading, not agent completion quality. Model tokens and cost remain null until an adapter supplies measured usage. Fixture billing is simulated and always labeled separately from live charges.
-
-MIT licensed.
-
+Use `lang` to request translated display names on supported tools. For example, call `country` with `{"code":"DE","lang":"fr"}` for French names. Translation coverage varies. IDs, native names, numbers and input parsing stay the same. Omit `lang` to use the default language.
 
 ## Optional detail
 
-Country Core contains the everyday reference: `name`, `name_full`, `name_local`, demonym, `iso_alpha3` and `iso_numeric` country identifiers, continent, region and subregion, currency, calling code, `flag`, language and timezone codes, borders, bloc memberships and `capital: { name, latitude, longitude }`. Paid profiles include specialist detail, including population, total area and national statistics. `gdp_usd` and `gdp_per_capita_usd` are current US dollars; `population_growth_percent`, `urban_population_percent` and `internet_users_percent` use a 0–100 percent scale (growth can be negative or exceed 100). GDP per person and these three percentages round once to two decimals in the API response. `elevation_average` is average terrain elevation in meters; `lowest_point.elevation` and `highest_point.elevation` keep their point-specific meaning. Unknown stays null and a known zero stays zero. Country tax references are grouped once as `tax: { name, rate }`; the rate remains a percentage. Read capital from the Core object and read optional tax references from `tax.name` and `tax.rate` on that same resource.
+Country Core contains the everyday reference: `name`, `name_full`, `name_local`, demonym, `iso_alpha3` and `iso_numeric` country identifiers, continent, region and subregion, currency, calling code, `flag`, language and timezone codes, borders, bloc memberships and `capital: { name, city, latitude, longitude }`. Paid profiles include specialist detail, including population, total area and national statistics. `gdp_usd` and `gdp_per_capita_usd` are current US dollars; `population_growth_percent`, `urban_population_percent` and `internet_users_percent` use a 0–100 percent scale (growth can be negative or exceed 100). GDP per person and these three percentages round once to two decimals in the API response. `elevation_average` is average terrain elevation in meters; `lowest_point.elevation` and `highest_point.elevation` keep their point-specific meaning. Unknown stays null and a known zero stays zero. Country tax references are grouped once as `tax: { name, rate }`; the rate remains a percentage. Read capital from the Core object and read optional tax references from `tax.name` and `tax.rate` on that same resource.
 
 Country includes `postal_format` and `postal_regex` on every plan by default. `postal_format` is an input hint based on one example, not a complete mask. `postal_regex` checks syntax, not whether a code exists or receives mail. Unavailable values are null.
 
@@ -257,15 +245,6 @@ Stack checks static homepage HTML and response headers. It returns the checked U
 Successful checks may be reused for up to 24 hours. `pretty` optionally formats the wire JSON. Stack uses your plan's request allowance and the API version selected by this client.
 
 The `stack` tool allows 35 seconds per attempt for a first check. MCP cancellation still aborts the request.
-
-
-Time accepts one destination ID or an array of up to ten in `to`. A conversion returns an ordered `to` array, including duplicates. Unknown destination IDs return `not_found`. Use `time_zones` to find supported IDs. An empty search returns `zones: []`.
-
-`time` accepts one explicit IP, city, country, IATA airport, ICAO airport, port UN/LOCODE or address input. Country/state may narrow city or address. Address point lookup currently requires US country context. Port reference coverage is a reviewed subset of UN/LOCODE. Hosted calls never infer the user's IP from the server. Ambiguous or missing inputs return null clock fields and `location` candidates. Ask for the missing context or let the user choose rather than selecting a candidate silently.
-
-`time_zones` can filter by country, IANA area, exact offset, abbreviation, DST at an instant or DST occurrence during the UTC calendar year. It preserves explicit false filters. The result gives the evaluation `datetime` and a `zones` array of records. Abbreviations return candidate zones. Source clock profiles include standard and signed seasonal offsets plus actual DST-season transition boundaries. Negative seasonal adjustments and null boundaries retain their meaning.
-
-
 
 ## Emoji catalog additions
 
@@ -292,10 +271,6 @@ on an eligible plan for its artwork links. Artwork supports Google Noto, Twemoji
 and OpenMoji, with real SVG/PNG availability and immutable first-party URLs.
 A device's emoji font remains the ordinary display.
 
-These additions are a local release candidate until the matching SDK and
-backend are published. Existing lookup and search contracts are preserved.
-
-
 ## Canonical City operations
 
 Read `cities` for City search and browse, `nearby` for nearby results, and `next` for the following page. Repeat the query with the cursor value from that path. A null path ends pagination.
@@ -312,15 +287,45 @@ Reviewed children, ancestors and siblings use canonical lists with partial relat
 
 An ambiguous City name returns HTTP 409 `ambiguous_city` with `matches`. Ask the caller to choose a place. Pass the selected `city` as the `city` argument to `city_id` or `city_nearby`, or repeat the name lookup with a narrower geographic scope.
 
-
-Coverage by country and available fields is described at https://parseapi.com/city#coverage.
+[Check City coverage by country](https://parseapi.com/city#coverage).
 
 City includes reviewed official name forms as `name_romanized` and `romanization_language` (camelCase in Swift/Kotlin). Current reviewed forms cover 20 Japanese whole-city aliases in ja-Latn. Missing or conflicting forms stay null; ASCII folding is not substituted for an official form.
 
-
 Conditional `If-None-Match` reads and GeoJSON currently use HTTP directly. A matching City ETag returns 304 without a body; ordinary billing and rate limits apply. These JSON client methods do not supply conditional-cache handling.
 
+## IP addresses
+
 Paid IP profiles include supported approximate location, `state_name`, `postal`, `latitude`, `longitude`, `timezone`, routed `network`, `asn_type` and public `proxy` status. Missing facts remain null. Coordinates describe range geography, not device GPS. `asn_type` classifies the origin network, not subscriber connection technology. Proxy/VPN false means unlisted. Optional fields are omitted without profile access.
+
+## ISO identifiers
+
+Country uses `iso_alpha3` and `iso_numeric`, State uses the full
+`iso_code` such as `US-CA`, Language uses `iso_alpha3`, and Currency
+uses `iso_numeric`. County lookup and State county-list items include nullable
+`iso_code` for an exact recorded ISO 3166-2 assignment; unsupported assignments stay null. Primary `country`, `state`, `language` and `currency` codes
+keep their meaning. Results retain the selected API contract's exact keys,
+values, nulls and nesting. Earlier server contracts retain their earlier ISO
+spellings. Use the existing lookup methods for each resource.
+
+## API versions
+
+Version 1.16.0 selects HTTP API 2.5.0. Existing installations keep their version.
+
+This release sends `X-API-Version: 2.5.0` on API tool calls and retries over both stdio and HTTP. Discovery reports the same version. The hosted service uses its deployed package.
+
+For local stdio, pin the MCP package version in your app configuration. Review the [changelog](https://github.com/parseapi/mcp/blob/main/CHANGELOG.md) and test new releases before upgrading. A newer package can select a different API contract. Individual tool calls have no version argument.
+
+MCP packages older than 1.0.0 keep their existing behavior and use the team's default. Keep that default unchanged while older applications depend on it. Rolling back to a package without a version header restores the team default, so rollback only restores the old contract when that default has stayed unchanged. See [API versions and migration](https://parseapi.com/docs/versioning).
+
+## Follow an IP to its city
+
+In HTTP 2.5.0, an IP result with city detail includes `city_name` for display and `city` for lookup. Pass a non-null `city` directly to the City lookup. The City response returns the same key in `city` and the display name in `name`. When only the name is known, `city` is null. Free keyed IP lookups omit both fields. HTTP 2.4.0 callers continue to receive the IP label in `city` and the City key in `id`.
+
+In 2.5, Address, Carrier and company addresses also use `city_name` for display and `city` for lookup. Carrier describes the number’s rate center. A null key means there is no verified link. Point uses `nearest.city`, Time uses `location.city`, and capitals and county seats use `capital.city` and `seat.city`. City lists use `city` and `parent.city`. Company profiles, search results and lookup choices use `company`. Follow `parent.company` for the parent profile. Earlier clients keep their existing fields.
+
+On an ambiguous lookup, use the selected match’s `city` or `company` to fetch the full record.
+
+Postal 2.5 uses the same City key. For example, `/postal/1011AB?country=NL` returns `city: "city_9zs9vgmwsdqp"` and `city_name: "Amsterdam"`. Display `city_name` or its native form, `city_name_local`. A null key means the locality has no verified City link. Nearby results, distance endpoints and individual choices on shared postcodes also use `city` and `city_name`. In 2.4, Postal uses `city` for the label and `city_local` for its native form.
 
 ## Capital coordinate migration
 
@@ -340,4 +345,21 @@ Remove explicit depth and detail arguments. Use `email` for validation and `emai
 
 County is the public name for counties and comparable administrative areas internationally. Use `county` and the State counties operation. Read `county`, `county_name`, `county_name_local` and `counties` in affected geography results; City `capital_of` uses `county` for this administrative level. Actual local types such as `department` and `district` retain their meaning.
 
-This is a breaking field-read upgrade from earlier contracts. Canonical tools are `county` and `state_counties`. Deprecated `district` and `state_districts` tools preserve their historical result keys and omit the added County `iso_code` through a tool-only adapter; other geography tools use the canonical County fields. Hosted activation requires a separate compatibility review. Update property reads before upgrading. Older installed packages keep their existing API contract, and this client does not change an account's saved default. The shared hosted service and existing npm tags are unchanged by this opt-in package.
+This is a breaking field-read upgrade from earlier contracts. Canonical tools are `county` and `state_counties`. Deprecated `district` and `state_districts` tools preserve their historical result keys and omit the added County `iso_code` through a tool-only adapter; other geography tools use the canonical County fields. Update property reads before upgrading. Older installed packages keep their existing API contract, and this client does not change an account's saved default.
+
+## Development
+
+```bash
+npm install
+npm run typecheck
+npm test          # builds and tests with mocked fetch and in-memory MCP
+npm run eval:agents # offline benchmark self-test, no model or live API calls
+npm run smoke     # stdio + http, includes live API authentication checks
+npm run serve     # http on :8080
+```
+
+Offline tests pin the public tool names and argument schemas in `test/public-api.json`, exercise every operation and query option, and verify errors, retries and cancellation. Review baseline changes as public API changes. Publishing runs typecheck and offline tests first.
+
+The [agent benchmark](https://github.com/parseapi/mcp/blob/main/eval/README.md) compares full and compact discovery on fixed tasks with synthetic API responses. Its scripted reference run verifies the harness and grading, not agent completion quality. Model tokens and cost remain null until an adapter supplies measured usage. Fixture billing is simulated and always labeled separately from live charges.
+
+MIT licensed.
