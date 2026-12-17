@@ -2,7 +2,7 @@
 import {
   VERSION,
   buildServer
-} from "./chunk-4JFNAIVF.js";
+} from "./chunk-GYC2U7C3.js";
 export {
   VERSION,
   buildServer

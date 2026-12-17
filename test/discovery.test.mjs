@@ -70,8 +70,8 @@ test('discovery searches, pages and explicitly identifies unreviewed policy', as
 		names.push(...page.operations.map(t => t.name));
 		offset = page.next_offset;
 	} while (offset !== null);
-	assert.equal(new Set(names).size, 65);
-	assert.equal(names.length, 65);
+	const expected = JSON.parse(await readFile(new URL('./public-api.json', import.meta.url), 'utf8'));
+	assert.deepEqual(names.sort(), expected.map(t => t.name).filter(name => name !== 'ip_self').sort());
 	assert.ok(!names.some(n => ['ip_self', 'swift', 'routing', 'litigator', 'rnd', 'screenshot', 'url', 'discover', 'lookup'].includes(n)));
 	const unreviewed = body(await rpc.call('discover', { operation: 'date' })).operations[0];
 	assert.equal(unreviewed.policy_available, false);
@@ -112,6 +112,32 @@ test('invalid discovery and compact arguments never call HTTP', async (t) => {
 	assert.equal(calls.length, 0);
 });
 
+test('metered operations advertise spending and never retry an uncertain outcome', async t => {
+	const paid = ['email_verify', 'carrier', 'caller', 'hlr'];
+	for (const mode of ['full', 'compact']) {
+		const { rpc, calls } = await setup(t, { mode, fetch: () =>
+			response({ code: 'service_unavailable', message: 'Unknown outcome' }, 503) });
+		const { tools } = (await rpc.request('tools/list', {})).result;
+		for (const { name, annotations } of tools) {
+			for (const key of ['readOnlyHint', 'destructiveHint', 'openWorldHint']) {
+				assert.equal(typeof annotations[key], 'boolean', name + ' ' + key);
+			}
+			if ([...paid, 'lookup', 'task_lookup', 'task_cancel', 'bulk_start', 'bulk_preview'].includes(name)) {
+				assert.equal(annotations.readOnlyHint, false, name);
+				assert.equal(annotations.destructiveHint, true, name);
+			}
+		}
+		for (const operation of paid) {
+			const [, args] = cases.find(([name]) => name === operation);
+			const before = calls.length;
+			const { result } = mode === 'full' ? await rpc.call(operation, args)
+				: await rpc.call('lookup', { operation, arguments: args });
+			assert.equal(result.isError, true, operation);
+			assert.equal(calls.length - before, 1, operation);
+		}
+	}
+});
+
 test('compact lookup preserves every existing route, query, payload and API pin', async (t) => {
 	const { rpc, calls } = await setup(t, { transport: 'stdio' });
 	for (const [name, args, pathname, query = {}] of cases) {
@@ -129,6 +155,32 @@ test('compact lookup preserves every existing route, query, payload and API pin'
 	assert.equal(calls.length, cases.filter(([name]) => name !== 'emoji_catalog').length);
 	await rpc.call('lookup', { operation: 'country', arguments: { code: 'DE', lang: 'fr' } });
 	assert.equal(calls.at(-1).url.searchParams.get('lang'), 'fr');
+});
+
+test('metered operations advertise spending and never retry an uncertain outcome', async t => {
+	const paid = ['email_verify', 'carrier', 'caller', 'hlr'];
+	for (const mode of ['full', 'compact']) {
+		const { rpc, calls } = await setup(t, { mode, fetch: () =>
+			response({ code: 'service_unavailable', message: 'Unknown outcome' }, 503) });
+		const { tools } = (await rpc.request('tools/list', {})).result;
+		for (const { name, annotations } of tools) {
+			for (const key of ['readOnlyHint', 'destructiveHint', 'openWorldHint']) {
+				assert.equal(typeof annotations[key], 'boolean', name + ' ' + key);
+			}
+			if ([...paid, 'lookup', 'task_lookup', 'task_cancel', 'bulk_start', 'bulk_preview'].includes(name)) {
+				assert.equal(annotations.readOnlyHint, false, name);
+				assert.equal(annotations.destructiveHint, true, name);
+			}
+		}
+		for (const operation of paid) {
+			const [, args] = cases.find(([name]) => name === operation);
+			const before = calls.length;
+			const { result } = mode === 'full' ? await rpc.call(operation, args)
+				: await rpc.call('lookup', { operation, arguments: args });
+			assert.equal(result.isError, true, operation);
+			assert.equal(calls.length - before, 1, operation);
+		}
+	}
 });
 
 test('compact lookup preserves API errors and retry economics', async (t) => {

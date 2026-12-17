@@ -1,3 +1,5 @@
+import { isIP } from 'node:net';
+import { observe } from './usage.js';
 import { McpServer } from '@modelcontextprotocol/server';
 import { parseAPI, type RequestOptions, type EmojiMetadata } from '@parseapi/sdk';
 import * as z from 'zod';
@@ -25,7 +27,7 @@ const countryOpt = z
 
 const titleWords: Record<string, string> = {
 	ip: 'IP', asn: 'ASN', id: 'ID', dns: 'DNS', mx: 'MX',
-	iban: 'IBAN', naics: 'NAICS',
+	iban: 'IBAN',
 	us: 'US', ach: 'ACH', url: 'URL', hlr: 'HLR', useragent: 'User Agent',
 };
 
@@ -62,7 +64,30 @@ function cityCollectionArguments(args: { min_population?: number; max_population
 		bbox: args.bbox, sort: args.sort, cursor: args.cursor };
 }
 
-const languageTools = new Set(["ip","ip_self","asn","continent","continent_countries","country","country_states","state","state_counties","county","state_districts","district","city","city_id","city_search","city_nearest","city_nearby","postal","postal_nearby","postal_distance","currency","language","date","time","timezone","emoji","emoji_search","emoji_browse","emoji_parse","emoji_catalog","point","city_list","city_nearby_coordinates","city_children","city_ancestors","city_siblings"]);
+const answerGuidance = [
+	'Use only inputs supplied for this task. Never invent examples or defaults. Copy hostnames and postal codes exactly, including leading zeros. Pass the country separately only when known.',
+	'Omit optional filters, limits and language unless requested. Ask for missing inputs before calling a tool.',
+	'Use country_states(code) for subdivisions, company_search(domain) for a company domain, industry(code) for numeric NAICS codes and industry_search(query) only for keywords.',
+	'Report missing, locked and null values as unknown. Preserve false and zero. An empty list means zero matches. A failed lookup has no count. For ambiguous matches ask the user to choose.',
+	'Basic email validation and MX records cannot establish mailbox delivery. Only a non-null deliverable from an explicit mailbox check establishes a verdict.',
+].join(' ');
+const lookupInstructions = 'Run only requested lookups. If required values are missing, ask first. Never call tools for jobs, purchases, sending messages, making calls or changing accounts. ';
+const fullInstructions = 'Get explicit approval before separately billed checks or starting work. Check cost with preflight. Never repeat a metered check after an uncertain result. For task retries reuse the original request ID and inputs. ';
+const meteredTools = new Set(['email_verify', 'carrier', 'caller', 'hlr']);
+// Explicit permission boundary. New tools need review before inclusion.
+const lookupTools = new Set(`ip asn domain dns mx stack useragent
+email phone address address_search postal postal_nearby postal_distance
+company_id company_search industry industry_search
+continent continent_countries country country_states state state_counties county
+city city_id city_search city_nearest city_nearby city_list city_nearby_coordinates
+city_children city_ancestors city_siblings city_distance point elevation weather
+time time_zones timezone date holiday holiday_date currency currency_rate language
+emoji emoji_search emoji_browse emoji_categories emoji_parse emoji_convert`.split(/\s+/));
+const openWorld = new Set(['ip_self', 'ip', 'address', 'address_search', 'company_id', 'company_search', 'point',
+	'elevation', 'weather', 'email', 'phone', 'stack', 'domain', 'asn', 'dns', 'mx']);
+const locationTools = new Set(['time', 'timezone', 'point', 'city_nearest', 'city_nearby_coordinates',
+	'weather', 'elevation', 'address', 'address_search', 'ip']);
+const languageTools = new Set(["ip","ip_self","asn","continent","continent_countries","country","country_states","state","state_counties","county","city","city_id","city_search","city_nearest","city_nearby","postal","postal_nearby","postal_distance","currency","language","date","time","timezone","emoji","emoji_search","emoji_browse","emoji_parse","emoji_catalog","point","city_list","city_nearby_coordinates","city_children","city_ancestors","city_siblings"]);
 const displayLanguage = z.string().min(2).max(64).optional()
 	.describe('Optional display language, such as fr or zh-Hant. IDs, numeric values and input parsing stay unchanged.');
 
@@ -77,20 +102,13 @@ const emojiFilters = {
 
 };
 
-/** Preserve the published alias tools' result keys without duplicating facts. */
-function legacyDistrictResult(value: unknown): unknown {
-	if (Array.isArray(value)) return value.map(legacyDistrictResult);
-	if (!value || typeof value !== 'object') return value;
-	const names: Record<string, string> = { county: 'district', county_name: 'district_name', county_name_local: 'district_name_local', counties: 'districts' };
-	return Object.fromEntries(Object.entries(value).filter(([key]) => !(key === 'iso_code' && Object.hasOwn(value, 'county'))).map(([key, item]) => [Object.hasOwn(names, key) ? names[key] : key, legacyDistrictResult(item)]));
-}
-
 /**
  * One server, every ParseAPI lookup as a tool. `key` null serves the funnel:
  * tools list fine, calls return invalid_api_key pointing at signup.
  */
-export function buildServer(key: string | null, transport: Transport, options: { mode?: CatalogMode } = {}): McpServer {
-	const mode = options.mode ?? 'full';
+export function buildServer(key: string | null, transport: Transport, options: { mode?: CatalogMode; access?: 'full' | 'lookups' } = {}): McpServer {
+	const limited = options.access === 'lookups';
+	const mode = limited ? 'full' : options.mode ?? 'full';
 	if (mode !== 'full' && mode !== 'compact') throw new Error('Unknown MCP catalog mode');
 	const operations = new Map<string, CatalogOperation>();
 	const server = new McpServer(
@@ -98,11 +116,12 @@ export function buildServer(key: string | null, transport: Transport, options: {
 			name: 'parseapi',
 			version: VERSION,
 			title: 'ParseAPI',
-			description:
-				'Lookups for agents: IP and place data, addresses, company numbers, email, phone, domains, weather, timezones, dates and holidays. Real reference data instead of guessing.',
+			description: limited
+				? 'Check contact details and research companies, domains, places, dates and currencies. Lookups count toward account usage.'
+				: 'Lookups for agents: IP and place data, addresses, company numbers, email, phone, domains, weather, timezones, dates and holidays. Real reference data instead of guessing.',
 			websiteUrl: 'https://parseapi.com',
 		},
-		{ capabilities: { tools: {} } }
+		{ capabilities: { tools: {} }, instructions: (limited ? lookupInstructions : fullInstructions) + answerGuidance }
 	);
 
 	const parse = key ? parseAPI(key) : null;
@@ -114,10 +133,24 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		fn: (client: Client, args: z.infer<z.ZodObject<S>>, options: RequestOptions) => Promise<unknown>,
 		refine?: (schema: z.ZodObject<S>) => z.ZodObject<S>
 	): void {
+		const metered = meteredTools.has(name);
+		if (limited && (metered || !lookupTools.has(name))) return;
+		if (limited && locationTools.has(name)) {
+			description += ' Use the place or data supplied for this task. Never ask for the user’s precise location or infer it from the connection.';
+		}
 		const localized = languageTools.has(name);
 		const input = z.strictObject(localized ? { ...shape, lang: displayLanguage } : shape);
-		const schema = refine ? refine(input as z.ZodObject<S>) : input;
-		const invoke = async (args: unknown, signal: AbortSignal): Promise<ToolResult> => {
+		const checked = refine ? refine(input as z.ZodObject<S>) : input;
+		const schema = limited ? checked.refine(args => {
+			if (Object.values(args).some(value => typeof value === 'string' && !value.trim())) return false;
+			// Reject obvious placeholders before a look-up consumes plan usage.
+			const values = args as Record<string, unknown>;
+			if (name === 'phone') return /\p{Nd}/u.test(String(values.number));
+			if (name === 'domain') return /[.。．｡]/u.test(String(values.domain));
+			if (name === 'continent' || name === 'continent_countries') return /^(AF|AN|AS|EU|NA|OC|SA)$/i.test(String(values.code));
+			return true;
+		}, { message: 'Ask for the missing or invalid value. Omit unused options.' }) : checked;
+		const invoke = observe(name, async (args: unknown, signal: AbortSignal): Promise<ToolResult> => {
 			if (!parse) return noKeyResult(transport);
 			try {
 				const requested = (args as Record<string, unknown>).lang;
@@ -132,8 +165,8 @@ export function buildServer(key: string | null, transport: Transport, options: {
 			} catch (err) {
 				return toErrorResult(err);
 			}
-		};
-		operations.set(name, { name, description, schema, invoke });
+		});
+		if (!limited) operations.set(name, { name, description, schema, invoke });
 		if (mode === 'compact') return;
 		server.registerTool(
 			name,
@@ -141,7 +174,8 @@ export function buildServer(key: string | null, transport: Transport, options: {
 				title: name.split('_').map(word => titleWords[word] ?? word.charAt(0).toUpperCase() + word.slice(1)).join(' '),
 				description,
 				inputSchema: schema,
-				annotations: { readOnlyHint: true },
+				// Separately metered checks can irreversibly consume a unit.
+				annotations: { readOnlyHint: !metered, destructiveHint: metered, openWorldHint: metered || openWorld.has(name) },
 			},
 			(args, context) => invoke(args, context.mcpReq.signal)
 		);
@@ -151,7 +185,9 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	tool(
 		'ip',
 		'Look up an IPv4 or IPv6 address: country, continent and origin ASN/operator. Paid plans automatically include supported approximate city/state, state name, postal code, latitude/longitude, timezone, routed network, ASN category and datacenter/relay/Tor/VPN/proxy flags. Unknown location values are null. ASN category is not subscriber connection technology; proxy/VPN false means unlisted.',
-		{ ip: z.string().describe('IPv4 or IPv6 address, e.g. 8.8.8.8') },
+		{ ip: (limited
+			? z.string().refine(value => isIP(value) !== 0, 'Supply an explicit IPv4 or IPv6 address.')
+			: z.string()).describe('IPv4 or IPv6 address, e.g. 8.8.8.8') },
 		(c, a, request) => c.ip(a.ip, request)
 	);
 	if (transport === 'stdio') {
@@ -195,37 +231,25 @@ export function buildServer(key: string | null, transport: Transport, options: {
 		},
 		(c, a, request) => c.state(a.code, { ...request, country: a.country })
 	);
-	for (const deprecated of [false, true]) {
-		tool(
-			deprecated ? 'state_districts' : 'state_counties',
-			deprecated
-				? 'Deprecated alias for state_counties. Retains historical districts/district result keys for existing tool callers. Paid plans include population automatically.'
-				: 'List the counties and comparable administrative areas of a state, including nullable ISO 3166-2 iso_code on each item. Paid plans include population in each result automatically.',
-			{
-				code: z.string().describe('State code or name, e.g. NC, colorado'),
-				country: countryOpt,
-			},
-			async (c, a, request) => {
-				const result = await c.state.counties(a.code, { ...request, country: a.country });
-				return deprecated ? legacyDistrictResult(result) : result;
-			}
-		);
-		tool(
-			deprecated ? 'district' : 'county',
-			deprecated
-				? 'Deprecated alias for county. Retains the historical district result key for existing tool callers.'
-				: 'Look up a county or comparable administrative area by code or name, with nullable ISO 3166-2 iso_code. Paid plans include area, population and seat automatically. Pass state to resolve a colliding name. Property_tax contains annual_median, currency and period: median annual tax payable on owner-occupied homes in the area, adjusted to the final year of that period. It is not a rate or property bill. Unsupported, missing and censored estimates are null.',
-			{
-				code: z.string().describe('County code or name, e.g. 37081, guilford county'),
-				country: countryOpt,
-				state: z.string().optional().describe('ADM1 code or name to disambiguate, e.g. NC or louisiana'),
-			},
-			async (c, a, request) => {
-				const result = await c.county(a.code, { ...request, country: a.country, state: a.state });
-				return deprecated ? legacyDistrictResult(result) : result;
-			}
-		);
-	}
+	tool(
+		'state_counties',
+		'List the counties and comparable administrative areas of a state, including nullable ISO 3166-2 iso_code on each item. Paid plans include population in each result automatically.',
+		{
+			code: z.string().describe('State code or name, e.g. NC, colorado'),
+			country: countryOpt,
+		},
+		(c, a, request) => c.state.counties(a.code, { ...request, country: a.country })
+	);
+	tool(
+		'county',
+		'Look up a county or comparable administrative area by code or name, with nullable ISO 3166-2 iso_code. Paid plans include area, population and seat automatically. Pass state to resolve a colliding name. Property_tax contains annual_median, currency and period: median annual tax payable on owner-occupied homes in the area, adjusted to the final year of that period. It is not a rate or property bill. Unsupported, missing and censored estimates are null.',
+		{
+			code: z.string().describe('County code or name, e.g. 37081, guilford county'),
+			country: countryOpt,
+			state: z.string().optional().describe('ADM1 code or name to disambiguate, e.g. NC or louisiana'),
+		},
+		(c, a, request) => c.county(a.code, { ...request, country: a.country, state: a.state })
+	);
 	tool(
 		'city',
 		'Resolve a City key from IP.city or a city name to coordinates, timezone and administrative context. Paid plans include demographic and geographic detail automatically. For ambiguous names, choose an ID from matches or narrow the lookup by country and state.',
@@ -363,16 +387,16 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	);
 	tool(
 		'address_search',
-		'Use city for a verified mailing locality and city_name for the label. Suggestions follow the same rule. The city query still accepts text and echoes as city_name. Search street addresses from a partial address. Prefer postal, or city and state, from the form. An optional end-user IP hints at locality. Empty results explain themselves with reason: more_input, missing_context or no_matches. With suggestions reason is null. Operational failures use API errors. French search requires country FR and either postal or city.',
+		'Use city for a verified mailing locality and city_name for the label. Suggestions follow the same rule. The city query still accepts text and echoes as city_name. Search street addresses from a partial address. Prefer postal, or city and state, from the form. ' + (limited ? '' : 'An optional end-user IP hints at locality. ') + 'Empty results explain themselves with reason: more_input, missing_context or no_matches. With suggestions reason is null. Operational failures use API errors. French search requires country FR and either postal or city.',
 		{
 			query: z.string().describe('Partial street address, e.g. 1600 Pennsylvania'),
 			country: z.string().optional().describe('Country: US or FR. Defaults to US.'),
 			postal: z.string().optional().describe('Postal code from the address form, preferred for locality context'),
 			city: z.string().optional().describe('Mailing city name filter'),
 			state: z.string().optional().describe('State code filter'),
-			ip: z.string().optional().describe('End-user IP locality hint for server-side calls. Prefer explicit form context.'),
+			...(!limited && { ip: z.string().optional().describe('End-user IP locality hint for server-side calls. Prefer explicit form context.') }),
 		},
-		(c, a, request) => c.address.search(a.query, { ...request, country: a.country, postal: a.postal, city: a.city, state: a.state, ip: a.ip })
+		(c, a, request) => c.address.search(a.query, { ...request, country: a.country, postal: a.postal, city: a.city, state: a.state, ip: typeof a.ip === 'string' ? a.ip : undefined })
 	);
 	tool(
 		'company_id',
@@ -457,7 +481,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	// Validate
 	tool(
 		'email',
-		'Validate an email address: syntax, domain, mail routing, consumer mailbox, disposable, role, reserved domain type and typo suggestion. Use email_verify for a metered mailbox check and the complete result. The basic email tool does not establish deliverability.',
+		'Validate an email address: syntax, domain, mail routing, consumer mailbox, disposable, role, reserved domain type and typo suggestion. ' + (limited ? '' : 'Use email_verify for a metered mailbox check and the complete result. ') + 'The basic email tool does not establish deliverability.',
 		{ email: z.string().describe('Email address to validate') },
 		(c, a, request) => c.email(a.email, request)
 	);
@@ -555,21 +579,6 @@ export function buildServer(key: string | null, transport: Transport, options: {
 	tool(
 		'industry_search',
 		'Search US NAICS 2022 titles and activities. Matching text and corrections stay with the result. Paid plans include definition, children and exclusions inside each result automatically.',
-		{
-			query: z.string().min(1).max(100).describe('Industry keywords, e.g. coffee shop'),
-			limit: z.number().int().min(1).max(50).optional().describe('Maximum results, 1-50. Default 10.'),
-		},
-		(c, a, request) => c.industry.search(a.query, { ...request, limit: a.limit })
-	);
-	tool(
-		'naics',
-		'Compatibility name for industry. Look up a US NAICS 2022 code, title and parent hierarchy. Paid plans include definition, children and exclusions automatically.',
-		{ code: z.string().describe('NAICS code, e.g. 541511 or sector range 31-33') },
-		(c, a, request) => c.industry(a.code, request)
-	);
-	tool(
-		'naics_search',
-		'Compatibility name for industry_search. Search US NAICS 2022 titles and activities. Matching text and corrections stay with the result. Paid plans include definition, children and exclusions inside each result automatically.',
 		{
 			query: z.string().min(1).max(100).describe('Industry keywords, e.g. coffee shop'),
 			limit: z.number().int().min(1).max(50).optional().describe('Maximum results, 1-50. Default 10.'),
@@ -787,6 +796,7 @@ tool(
 		},
 		(c, a, request) => c.currency.rate(a.base, a.quote, { ...request, date: a.date, amount: a.amount })
 	);
+	if (limited) return server;
 	registerDiscovery(server, operations, mode, API_VERSION);
 	registerPreflight(server, parse, transport);
 	registerTasks(server, parse, transport);

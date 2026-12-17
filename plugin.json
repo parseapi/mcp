@@ -1,0 +1,13 @@
+{
+	"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+	"name": "parseapi",
+	"version": "0.1.0",
+	"description": "Verify contact details, research companies and enrich spreadsheets with ParseAPI.",
+	"author": {
+		"name": "ParseAPI",
+		"url": "https://parseapi.com"
+	},
+	"homepage": "https://parseapi.com/mcp",
+	"repository": "https://github.com/parseapi/mcp",
+	"license": "MIT"
+}

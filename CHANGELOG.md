@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0
+
+Install with `npx -y parseapi-mcp@2.0.0`. Existing npm channels stay pinned. The HTTP API stays at 2.5.0.
+
+- Hosted OAuth now rechecks the grant for each request. A separate lookup-only resource exposes 54 tools and rejects full-access tokens, direct keys, jobs and separately metered checks. Deploy the matching internal resolver first.
+- Standard hosted OAuth follows the current team role. Members get lookups only. Owners and admins can also run jobs and metered checks. Archiving ends access for everyone using the connection. Restoration requires explicit owner or admin consent and fresh sign-in.
+- Metered checks and operations that can spend money now tell clients they can have irreversible effects. Refresh the tool list after changing roles.
+
+- Breaking change for named tools and compact lookups. Replace `district` with `county`, `state_districts` with `state_counties`, `naics` with `industry` and `naics_search` with `industry_search`. Refresh cached tool lists.
+- County readers should use `county`, `county_name`, `county_name_local` and `counties` in place of the corresponding district keys. County results include nullable `iso_code`. Local administrative types such as `district` and NAICS data fields are unchanged.
+
 ## 1.16.0
 
 Select HTTP API 2.5.0. Read IP and Postal labels from `city_name` and native Postal labels from `city_name_local`. Pass a non-null `city` to City. Read the City key from `city` instead of `id`.

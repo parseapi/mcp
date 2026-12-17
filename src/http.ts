@@ -1,14 +1,15 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { toNodeHandler } from '@modelcontextprotocol/node';
+import { usage, type Usage } from './usage.js';
 import { buildServer } from './registry.js';
 import { catalogMode } from './discovery.js';
 import {
 	PROTECTED_RESOURCE_METADATA,
-	WWW_AUTHENTICATE,
+	challenge,
 	authServerMetadata,
 	isApiKeyShape,
-	resolveOAuthKey,
+	resolveOAuthGrant,
 } from './oauth.js';
 
 function keyFrom(request: Request | undefined): string | null {
@@ -21,11 +22,13 @@ function keyFrom(request: Request | undefined): string | null {
 }
 
 const mode = catalogMode(process.env.PARSEAPI_MCP_MODE);
-const handler = createMcpHandler((ctx) => buildServer(keyFrom(ctx.requestInfo), 'http', { mode }), {
-	onerror: (err) => console.error('parseapi-mcp:', err.message),
-});
-
-const nodeHandler = toNodeHandler(handler);
+function endpoint(access: 'full' | 'lookups') {
+	return toNodeHandler(createMcpHandler(ctx => buildServer(keyFrom(ctx.requestInfo), 'http', { mode, access }), {
+		onerror: () => console.error('parseapi-mcp: transport error'),
+	}));
+}
+const full = endpoint('full');
+const lookups = endpoint('lookups');
 const port = Number(process.env.PORT ?? 8080);
 
 const WELL_KNOWN_CORS = {
@@ -35,18 +38,18 @@ const WELL_KNOWN_CORS = {
 	'access-control-allow-headers': 'Content-Type',
 };
 
-function unauthorized(res: ServerResponse): void {
+function unauthorized(res: ServerResponse, limited: boolean): void {
 	res
 		.writeHead(401, {
 			'content-type': 'application/json',
-			'www-authenticate': WWW_AUTHENTICATE,
+			'www-authenticate': challenge(limited),
 			'access-control-allow-origin': '*',
 			'access-control-expose-headers': 'WWW-Authenticate',
 		})
 		.end(
 			JSON.stringify({
 				error: 'unauthorized',
-				error_description: 'Sign in via OAuth or send an API key in X-API-Key.',
+				error_description: limited ? 'Sign in via OAuth.' : 'Sign in via OAuth or send an API key in X-API-Key.',
 			})
 		);
 }
@@ -62,28 +65,30 @@ function bearerFrom(req: IncomingMessage): string | null {
 // gets exchanged for the connection's org key and rides on as X-API-Key.
 // No credentials at all is a 401 with resource metadata — that header is
 // what makes "Add to Cursor" open the browser sign-in.
-async function gate(req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function gate(req: IncomingMessage, res: ServerResponse, limited: boolean): Promise<void> {
 	const headerKey = req.headers['x-api-key'];
-	if (typeof headerKey === 'string' && headerKey) {
-		return nodeHandler(req, res);
-	}
-
 	const bearer = bearerFrom(req);
-	if (!bearer) {
-		unauthorized(res);
+	if (headerKey || (bearer && isApiKeyShape(bearer))) {
+		if (limited) return unauthorized(res, true);
+		return full(req, res);
+	}
+	if (!bearer) return unauthorized(res, limited);
+	const resource = PROTECTED_RESOURCE_METADATA.resource + (limited ? '/lookups' : '');
+	let grant;
+	try {
+		grant = await resolveOAuthGrant(bearer, resource);
+	} catch {
+		res.writeHead(503, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'temporarily_unavailable' }));
 		return;
 	}
-	if (isApiKeyShape(bearer)) {
-		return nodeHandler(req, res);
+	if (!grant) return unauthorized(res, limited);
+	req.headers['x-api-key'] = grant.key;
+	if (limited || grant.access === 'lookups') {
+		const event = usage.getStore();
+		if (event) event.access = 'lookups';
+		return lookups(req, res);
 	}
-
-	const key = await resolveOAuthKey(bearer);
-	if (!key) {
-		unauthorized(res);
-		return;
-	}
-	req.headers['x-api-key'] = key;
-	return nodeHandler(req, res);
+	return full(req, res);
 }
 
 /** Only explicit browser navigation redirects; wildcard and MCP requests stay MCP. */
@@ -131,12 +136,15 @@ createServer((req, res) => {
 		return;
 	}
 
-	if (path === '/.well-known/oauth-protected-resource') {
+	const lookupMetadata = path === '/.well-known/oauth-protected-resource/lookups';
+	if (lookupMetadata || path === '/.well-known/oauth-protected-resource') {
 		if (req.method === 'OPTIONS') {
 			res.writeHead(204, WELL_KNOWN_CORS).end();
 			return;
 		}
-		res.writeHead(200, WELL_KNOWN_CORS).end(JSON.stringify(PROTECTED_RESOURCE_METADATA));
+		res.writeHead(200, WELL_KNOWN_CORS).end(JSON.stringify(lookupMetadata
+			? { ...PROTECTED_RESOURCE_METADATA, resource: PROTECTED_RESOURCE_METADATA.resource + '/lookups' }
+			: PROTECTED_RESOURCE_METADATA));
 		return;
 	}
 
@@ -157,12 +165,25 @@ createServer((req, res) => {
 
 	// Preflights carry no credentials by design — never 401 them.
 	if (req.method === 'OPTIONS') {
-		void nodeHandler(req, res);
+		void full(req, res);
 		return;
 	}
 
-	void gate(req, res).catch((err) => {
-		console.error('parseapi-mcp gate:', err instanceof Error ? err.message : err);
+	const limited = path === '/lookups' || path === '/lookups/';
+	const event: Usage = { access: limited ? 'lookups' : 'full' };
+	if (req.method === 'POST') {
+		const start = performance.now();
+		res.once('close', () => {
+			console.info(JSON.stringify({
+				event: 'mcp_request', access: event.access,
+				tool: event.tool ?? null, status: res.statusCode,
+				outcome: !res.writableFinished ? 'aborted' : event.failed || res.statusCode >= 400 ? 'error' : event.tool ? 'ok' : 'unclassified',
+				duration_ms: Math.round(performance.now() - start),
+			}));
+		});
+	}
+	void usage.run(event, () => gate(req, res, limited)).catch(() => {
+		console.error('parseapi-mcp gate: request failed');
 		if (!res.headersSent) {
 			res.writeHead(500, { 'content-type': 'application/json' }).end(
 				JSON.stringify({ error: 'server_error' })

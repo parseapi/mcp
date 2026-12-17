@@ -38,7 +38,8 @@
     "annotations": {
       "readOnlyHint": true,
       "idempotentHint": true,
-      "openWorldHint": false
+      "openWorldHint": false,
+      "destructiveHint": false
     }
   },
   {
@@ -65,8 +66,10 @@
       "type": "object"
     },
     "annotations": {
-      "readOnlyHint": true,
-      "idempotentHint": false
+      "readOnlyHint": false,
+      "idempotentHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
     }
   },
   {
@@ -123,7 +126,9 @@
     },
     "annotations": {
       "readOnlyHint": true,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
     }
   }
 ]

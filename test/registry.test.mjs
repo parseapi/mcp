@@ -5,6 +5,20 @@ import { connect, body, publicSurface } from './helpers.mjs';
 import { cases } from './cases.mjs';
 import { VERSION } from '../dist/registry.js';
 
+test('portable plugin uses only the existing hosted server and browser sign-in', async () => {
+	const json = async file => JSON.parse(await readFile(new URL('../' + file, import.meta.url), 'utf8'));
+	const plugin = await json('plugin.json');
+	assert.equal(plugin.$schema, 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json');
+	assert.equal(plugin.name, 'parseapi');
+	const url = 'https://mcp.parseapi.com';
+	assert.deepEqual(await json('mcp.json'), {
+		$schema: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
+		mcpServers: { parseAPI: { type: 'streamable-http', url } },
+	});
+	assert.deepEqual((await json('.mcp.json')).mcpServers, { parseAPI: { url } });
+	assert.equal((await json('server.json')).remotes[0].url, url);
+});
+
 const response = (data, status = 200) => new Response(JSON.stringify(data), {
 	status, headers: { 'content-type': 'application/json', 'retry-after': '0' },
 });
@@ -230,7 +244,7 @@ test('display language reaches each supported tool request and stays request-loc
 	const { rpc, calls } = await setup(t);
 	const { result } = await rpc.request('tools/list', {});
 	const localized = result.tools.filter(tool => !tool.name.startsWith('bulk_') && tool.inputSchema.properties.lang).map(tool => tool.name);
-	assert.equal(localized.length, 36);
+	assert.equal(localized.length, 34);
 	for (const name of localized) {
 		const [, args, pathname, query = {}] = cases.find(([candidate]) => candidate === name);
 		const called = await rpc.call(name, { ...args, lang: 'zh-Hant-HK' });

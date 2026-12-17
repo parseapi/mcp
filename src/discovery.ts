@@ -1,3 +1,4 @@
+import { observe } from './usage.js';
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import catalog from './agent-catalog.json' with { type: 'json' };
@@ -59,8 +60,8 @@ export function registerDiscovery(server: McpServer, operations: Map<string, Cat
 			message: 'Use operation by itself, or query and offset to browse.',
 		}),
 		outputSchema: discoveryOutput,
-		annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-	}, async args => {
+		annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+	}, observe('discover', async args => {
 		if (args.operation && !operations.has(args.operation)) return invalid('Unknown operation. Use discover with query to find an available operation.');
 		const tokens = [...new Set((args.query?.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? []))];
 		const matches = args.operation ? [operations.get(args.operation)!] : all
@@ -94,20 +95,20 @@ export function registerDiscovery(server: McpServer, operations: Map<string, Cat
 			})),
 		};
 		return { ...ok(data), structuredContent: data };
-	});
+	}));
 
 	if (mode !== 'compact') return;
 	server.registerTool('lookup', {
 		title: 'Run a ParseAPI lookup',
 		description: `Run one ParseAPI operation found with discover. Pass its exact name and arguments. Uses the same validation, API ${apiVersion} contract, credentials and billing as the named lookup. Reads can consume pooled or paid units. Ordinary lookups can retry twice, metered checks default to no retries.`,
 		inputSchema: z.object({ operation: z.string().min(1).max(64), arguments: object }),
-		annotations: { readOnlyHint: true, idempotentHint: false },
-	}, async (args, context) => {
+		annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+	}, observe('lookup', async (args, context) => {
 		const operation = operations.get(args.operation);
 		if (!operation) return invalid('Unknown operation. Use discover to find an available lookup.');
 		// Original Zod refinements (including time/date combinations) stay authoritative.
 		const parsed = await operation.schema.safeParseAsync(args.arguments);
 		if (!parsed.success) return invalid(parsed.error.issues.map(issue => `${issue.path.join('.') || 'arguments'}: ${issue.message}`).join('; '));
 		return operation.invoke(parsed.data, context.mcpReq.signal);
-	});
+	}));
 }

@@ -1,3 +1,4 @@
+import { observe } from './usage.js';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { parseAPI } from '@parseapi/sdk';
 import * as z from 'zod';
@@ -22,8 +23,8 @@ export function registerPreflight(server: McpServer, client: ReturnType<typeof p
 		title: 'Estimate Cost',
 		description: 'Estimate whether your secret key permits a proposed task, its advisory capacity and additional USD charges under accepted terms. Supply operation counts without lookup inputs. Use email for basic checks and email_verify for metered mailbox verification. Uses default SDK retries: up to three attempts per ordinary lookup and one per metered lookup. Authenticated metadata request, no lookup units or paid checks. Reserves no units or money and does not enforce a budget. Check permitted, cost.status, capacity and budget before lookup.',
 		inputSchema: preflightTaskSchema,
-		annotations: { readOnlyHint: true, idempotentHint: true },
-	}, async (args, context) => {
+		annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+	}, observe('preflight', async (args, context) => {
 		if (!client) return noKeyResult(transport);
 		try {
 			const data = await client.preflight(args, { signal: context.mcpReq.signal });
@@ -31,5 +32,5 @@ export function registerPreflight(server: McpServer, client: ReturnType<typeof p
 		} catch (error) {
 			return toErrorResult(error);
 		}
-	});
+	}));
 }

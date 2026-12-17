@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import {
   buildServer,
-  catalogMode
-} from "./chunk-4JFNAIVF.js";
+  catalogMode,
+  usage
+} from "./chunk-GYC2U7C3.js";
 
 // src/http.ts
 import { createServer } from "http";
@@ -12,44 +13,37 @@ import { toNodeHandler } from "@modelcontextprotocol/node";
 // src/oauth.ts
 var WEB_URL = (process.env.WEB_URL ?? "https://parseapi.com").replace(/\/$/, "");
 var SELF_URL = (process.env.SELF_URL ?? "https://mcp.parseapi.com").replace(/\/$/, "");
-var KEY_TTL_MS = 10 * 60 * 1e3;
-var MISS_TTL_MS = 60 * 1e3;
-var cache = /* @__PURE__ */ new Map();
+var pending = /* @__PURE__ */ new Map();
 function isApiKeyShape(value) {
   return value.startsWith("parse_") || /^[0-9a-f]{32}$/.test(value);
 }
-async function resolveOAuthKey(token) {
-  const hit = cache.get(token);
-  if (hit && hit.expires > Date.now()) return hit.key;
-  if (cache.size > 5e3) {
-    const now = Date.now();
-    for (const [k, v] of cache) if (v.expires <= now) cache.delete(k);
+async function resolveGrant(token, resource) {
+  const res = await fetch(`${WEB_URL}/api/internal/mcp/resolve`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-parse-web-internal": process.env.WEB_INTERNAL_TOKEN ?? ""
+    },
+    body: JSON.stringify({ token, resource }),
+    signal: AbortSignal.timeout(3e3)
+  });
+  if (res.status === 403) return null;
+  if (res.status === 401 && (await res.json()).error === "invalid_token") return null;
+  if (!res.ok) throw new Error("Authorization service unavailable");
+  const grant = await res.json();
+  if (grant.access !== "lookups" && grant.access !== "full" || grant.resource !== resource || typeof grant.key !== "string" || !grant.key || !Number.isFinite(grant.expires_at)) throw new Error("Invalid authorization response");
+  return grant;
+}
+async function resolveOAuthGrant(token, resource) {
+  if (token.length > 128) return null;
+  const id = resource + "\n" + token;
+  let request = pending.get(id);
+  if (!request) {
+    request = resolveGrant(token, resource).finally(() => pending.delete(id));
+    pending.set(id, request);
   }
-  try {
-    const res = await fetch(`${WEB_URL}/api/internal/mcp/resolve`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-parse-web-internal": process.env.WEB_INTERNAL_TOKEN ?? ""
-      },
-      body: JSON.stringify({ token }),
-      signal: AbortSignal.timeout(3e3)
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (typeof data.key === "string" && data.key) {
-        const ttl = Math.min(KEY_TTL_MS, Math.max(3e4, (data.expires_in ?? 600) * 1e3));
-        cache.set(token, { key: data.key, expires: Date.now() + ttl });
-        return data.key;
-      }
-    }
-    if (res.status === 401 || res.status === 403 || res.status === 404) {
-      cache.set(token, { key: null, expires: Date.now() + MISS_TTL_MS });
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  const grant = await request;
+  return grant && grant.expires_at > Date.now() ? grant : null;
 }
 var PROTECTED_RESOURCE_METADATA = {
   resource: SELF_URL,
@@ -57,7 +51,9 @@ var PROTECTED_RESOURCE_METADATA = {
   bearer_methods_supported: ["header"],
   scopes_supported: ["openid", "profile", "email", "offline_access"]
 };
-var WWW_AUTHENTICATE = `Bearer resource_metadata="${SELF_URL}/.well-known/oauth-protected-resource"`;
+function challenge(limited) {
+  return 'Bearer resource_metadata="' + SELF_URL + "/.well-known/oauth-protected-resource" + (limited ? "/lookups" : "") + '"';
+}
 var asMetadata = null;
 async function authServerMetadata() {
   if (asMetadata && asMetadata.expires > Date.now()) return asMetadata.body;
@@ -84,10 +80,13 @@ function keyFrom(request) {
   return null;
 }
 var mode = catalogMode(process.env.PARSEAPI_MCP_MODE);
-var handler = createMcpHandler((ctx) => buildServer(keyFrom(ctx.requestInfo), "http", { mode }), {
-  onerror: (err) => console.error("parseapi-mcp:", err.message)
-});
-var nodeHandler = toNodeHandler(handler);
+function endpoint(access) {
+  return toNodeHandler(createMcpHandler((ctx) => buildServer(keyFrom(ctx.requestInfo), "http", { mode, access }), {
+    onerror: () => console.error("parseapi-mcp: transport error")
+  }));
+}
+var full = endpoint("full");
+var lookups = endpoint("lookups");
 var port = Number(process.env.PORT ?? 8080);
 var WELL_KNOWN_CORS = {
   "content-type": "application/json",
@@ -95,16 +94,16 @@ var WELL_KNOWN_CORS = {
   "access-control-allow-methods": "GET, OPTIONS",
   "access-control-allow-headers": "Content-Type"
 };
-function unauthorized(res) {
+function unauthorized(res, limited) {
   res.writeHead(401, {
     "content-type": "application/json",
-    "www-authenticate": WWW_AUTHENTICATE,
+    "www-authenticate": challenge(limited),
     "access-control-allow-origin": "*",
     "access-control-expose-headers": "WWW-Authenticate"
   }).end(
     JSON.stringify({
       error: "unauthorized",
-      error_description: "Sign in via OAuth or send an API key in X-API-Key."
+      error_description: limited ? "Sign in via OAuth." : "Sign in via OAuth or send an API key in X-API-Key."
     })
   );
 }
@@ -113,26 +112,30 @@ function bearerFrom(req) {
   if (typeof auth !== "string" || !auth.toLowerCase().startsWith("bearer ")) return null;
   return auth.slice(7).trim() || null;
 }
-async function gate(req, res) {
+async function gate(req, res, limited) {
   const headerKey = req.headers["x-api-key"];
-  if (typeof headerKey === "string" && headerKey) {
-    return nodeHandler(req, res);
-  }
   const bearer = bearerFrom(req);
-  if (!bearer) {
-    unauthorized(res);
+  if (headerKey || bearer && isApiKeyShape(bearer)) {
+    if (limited) return unauthorized(res, true);
+    return full(req, res);
+  }
+  if (!bearer) return unauthorized(res, limited);
+  const resource = PROTECTED_RESOURCE_METADATA.resource + (limited ? "/lookups" : "");
+  let grant;
+  try {
+    grant = await resolveOAuthGrant(bearer, resource);
+  } catch {
+    res.writeHead(503, { "content-type": "application/json" }).end(JSON.stringify({ error: "temporarily_unavailable" }));
     return;
   }
-  if (isApiKeyShape(bearer)) {
-    return nodeHandler(req, res);
+  if (!grant) return unauthorized(res, limited);
+  req.headers["x-api-key"] = grant.key;
+  if (limited || grant.access === "lookups") {
+    const event = usage.getStore();
+    if (event) event.access = "lookups";
+    return lookups(req, res);
   }
-  const key = await resolveOAuthKey(bearer);
-  if (!key) {
-    unauthorized(res);
-    return;
-  }
-  req.headers["x-api-key"] = key;
-  return nodeHandler(req, res);
+  return full(req, res);
 }
 function isBrowserVisit(req, path) {
   if (path !== "/" || req.method !== "GET" && req.method !== "HEAD") return false;
@@ -170,12 +173,13 @@ createServer((req, res) => {
     res.writeHead(200, { "content-type": "text/plain" }).end("ok");
     return;
   }
-  if (path === "/.well-known/oauth-protected-resource") {
+  const lookupMetadata = path === "/.well-known/oauth-protected-resource/lookups";
+  if (lookupMetadata || path === "/.well-known/oauth-protected-resource") {
     if (req.method === "OPTIONS") {
       res.writeHead(204, WELL_KNOWN_CORS).end();
       return;
     }
-    res.writeHead(200, WELL_KNOWN_CORS).end(JSON.stringify(PROTECTED_RESOURCE_METADATA));
+    res.writeHead(200, WELL_KNOWN_CORS).end(JSON.stringify(lookupMetadata ? { ...PROTECTED_RESOURCE_METADATA, resource: PROTECTED_RESOURCE_METADATA.resource + "/lookups" } : PROTECTED_RESOURCE_METADATA));
     return;
   }
   if (path === "/.well-known/oauth-authorization-server" || path === "/.well-known/openid-configuration") {
@@ -190,11 +194,26 @@ createServer((req, res) => {
     return;
   }
   if (req.method === "OPTIONS") {
-    void nodeHandler(req, res);
+    void full(req, res);
     return;
   }
-  void gate(req, res).catch((err) => {
-    console.error("parseapi-mcp gate:", err instanceof Error ? err.message : err);
+  const limited = path === "/lookups" || path === "/lookups/";
+  const event = { access: limited ? "lookups" : "full" };
+  if (req.method === "POST") {
+    const start = performance.now();
+    res.once("close", () => {
+      console.info(JSON.stringify({
+        event: "mcp_request",
+        access: event.access,
+        tool: event.tool ?? null,
+        status: res.statusCode,
+        outcome: !res.writableFinished ? "aborted" : event.failed || res.statusCode >= 400 ? "error" : event.tool ? "ok" : "unclassified",
+        duration_ms: Math.round(performance.now() - start)
+      }));
+    });
+  }
+  void usage.run(event, () => gate(req, res, limited)).catch(() => {
+    console.error("parseapi-mcp gate: request failed");
     if (!res.headersSent) {
       res.writeHead(500, { "content-type": "application/json" }).end(
         JSON.stringify({ error: "server_error" })

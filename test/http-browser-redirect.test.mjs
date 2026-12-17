@@ -201,6 +201,18 @@ test('browser redirect preserves the authenticated MCP endpoint and discovery ro
 		assert.deepEqual(resource.bearer_methods_supported, ['header']);
 	});
 
+	await t.test('the restricted endpoint only accepts OAuth and advertises its own audience', async () => {
+		const path = '/.well-known/oauth-protected-resource/lookups';
+		const metadata = await request(origin, path);
+		assert.equal((await metadata.json()).resource, 'https://mcp.parseapi.com/lookups');
+		for (const headers of [{}, { 'x-api-key': fixtureKey }, { authorization: 'Bearer ' + fixtureKey }]) {
+			const response = await request(origin, '/lookups', { method: 'POST', headers });
+			assert.equal(response.status, 401);
+			assert.equal(response.headers.get('www-authenticate'), 'Bearer resource_metadata="https://mcp.parseapi.com' + path + '"');
+			assert.equal((await response.json()).error_description, 'Sign in via OAuth.');
+		}
+	});
+
 	await t.test('OPTIONS still reaches the existing protocol preflight handler without authentication', async () => {
 		const response = await request(origin, '/', { method: 'OPTIONS', headers: { accept: 'text/html', origin: 'https://client.example.test', 'access-control-request-method': 'POST' } });
 		assert.equal(response.status, 405);

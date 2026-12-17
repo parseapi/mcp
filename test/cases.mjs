@@ -8,8 +8,6 @@ export const cases = [
 	["company_search",{"domain":"https://www.example.com/a?b=c&d=e"},"/company",{"domain":"https://www.example.com/a?b=c&d=e"}],
 	["company_search",{"ticker":"BRK/B","exchange":"NYSE","country":"US"},"/company",{"ticker":"BRK/B","exchange":"NYSE","country":"US"}],
 	["company_search",{"identifier":"0000081061","authority":"SEC"},"/company",{"identifier":"0000081061","authority":"SEC"}],
-	['naics', { code: '31-33' }, '/industry/31-33'],
-	['naics_search', { query: 'coffee & tea', limit: 5 }, '/industry', { q: 'coffee & tea', limit: '5' }],
 	['card', { bin: '00 1234-56' }, '/card/00%201234-56'],
 	['industry', { code: '31-33' }, '/industry/31-33'],
 	['industry_search', { query: 'coffee & tea', limit: 5 }, '/industry', { q: 'coffee & tea', limit: '5' }],
@@ -22,10 +20,7 @@ export const cases = [
 	['country_states', { code: 'US' }, '/country/US/states'],
 	['state', { code: 'NC', country: 'US' }, '/state/NC', { country: 'US' }],
 	['state_counties', { code: 'NC', country: 'US' }, '/state/NC/counties', { country: 'US' }],
-	['state_districts', { code: 'NC', country: 'US' }, '/state/NC/counties', { country: 'US' }],
-	['state_districts', { code: 'NC', country: 'US' }, '/state/NC/counties', { country: 'US' }],
 	['county', { code: 'guilford county', country: 'US', state: 'NC' }, '/county/guilford%20county', { country: 'US', state: 'NC' }],
-	['district', { code: 'guilford county', country: 'US', state: 'NC' }, '/county/guilford%20county', { country: 'US', state: 'NC' }],
 	["city",{"name":"New York","country":"US","state":"NY"},"/city/New%20York",{"country":"US","state":"NY"}],
 	["city_id",{"id":"city_abc"},"/city/id/city_abc"],
 	["city_search",{"query":"New Y","country":"US","state":"NY","limit":3},"/city",{"q":"New Y","country":"US","state":"NY","limit":"3"}],
@@ -108,5 +103,5 @@ export const cases = [
 ];
 
 
-const adpDeep = new Set(["carrier", "city", "city_id", "city_nearby", "city_nearest", "city_search", "country", "date", "district", "emoji", "emoji_search", "hlr", "language", "naics", "naics_search", "industry", "industry_search", "name", "postal", "postal_distance", "postal_nearby", "state", "time"]);
+const adpDeep = new Set(["carrier", "city", "city_id", "city_nearby", "city_nearest", "city_search", "country", "date", "emoji", "emoji_search", "hlr", "language", "industry", "industry_search", "name", "postal", "postal_distance", "postal_nearby", "state", "time"]);
 cases.push(...cases.filter(([name]) => adpDeep.has(name)).map(([name,args,path,query = {}]) => [name,{...args},path,name === 'bank' ? {} : {...query}]));

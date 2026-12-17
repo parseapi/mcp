@@ -16,6 +16,10 @@ https://mcp.parseapi.com
 
 [ChatGPT](https://parseapi.com/mcp#chatgpt) · [Claude](https://parseapi.com/mcp#claude) · [Claude Code](https://parseapi.com/mcp#claude-code) · [Cursor](https://parseapi.com/mcp#cursor) · [VS Code](https://parseapi.com/mcp#vscode) · [Other apps](https://parseapi.com/mcp#mcp)
 
+Your current team role determines what the app can do. Members can run lookups. Owners and admins can also start jobs and use separately billed checks. For lookups only, use `https://mcp.parseapi.com/lookups` with any role.
+
+If a sign-in link expires, choose **Connect** again in your app. Only a team owner or admin can restore an archived connection. Anyone who used it before must reconnect.
+
 ### Try a lookup
 
 > Use ParseAPI to look up the capital of Japan.
@@ -24,7 +28,7 @@ Open the ParseAPI tool call in your chat. The result should show **Tokyo**.
 
 ### Try a file
 
-In an app that supports file transfers, attach a CSV with a column of phone numbers.
+Use the standard connection as a team owner or admin. In an app that supports file transfers, attach a CSV with a column of phone numbers.
 
 > Which numbers in this file are mobile? Get a ParseAPI quote and wait for my approval before adding carriers and line types.
 
@@ -61,14 +65,14 @@ For CI or a headless client, use a [secret API key](https://parseapi.com/dashboa
 
 For a client that runs a local server over stdio, use Node.js 20 or later. Set `PARSEAPI_KEY` to your secret key in the client’s private configuration.
 
-Run `parseapi-mcp@1.16.0` for HTTP API 2.5.0 with `@parseapi/sdk@1.18.0`.
+Run `parseapi-mcp@2.0.0` for HTTP API 2.5.0 with `@parseapi/sdk@1.18.0`.
 
 ```json
 {
   "mcpServers": {
     "parseAPI": {
       "command": "npx",
-      "args": ["-y", "parseapi-mcp@1.16.0"],
+      "args": ["-y", "parseapi-mcp@2.0.0"],
       "env": { "PARSEAPI_KEY": "your-api-key" }
     }
   }
@@ -81,7 +85,7 @@ Full mode includes `discover` for tool metadata and `preflight` for authenticate
 
 Tools follow the lookup names: `country_states`, `city_search`, `postal_nearby`, `address`, `address_search`, `company_id`, `company_search`, `email`, `card`, `industry`, `industry_search`, `dns`, `asn`, `currency_rate`, and the rest. Text searches take `query`. Company directory search supports one name/domain/ticker/identifier selector or country/exact-SIC discovery filters.
 
-The existing `naics` and `naics_search` tools remain available as compatibility names for Industry.
+Use `industry` for a NAICS code and `industry_search` for keywords.
 
 Paid Industry profiles include classification `exclusions`, each with a description and linked codes. Generic exclusions can have no linked codes. Omitted or null exclusions in older responses remain unknown. Search results also include `match`: the matched `field` (`name`, `term` or `naics`) and `text`, plus `corrections` with `from` and `to` tokens for typo fallback. Corrections are empty for exact, plural and prefix matches. Direct code lookups omit `match`. Older responses may omit it.
 
@@ -309,7 +313,7 @@ spellings. Use the existing lookup methods for each resource.
 
 ## API versions
 
-Version 1.16.0 selects HTTP API 2.5.0. Existing installations keep their version.
+Version 2.0.0 keeps HTTP API 2.5.0. Refresh the tool list and use `county`, `state_counties`, `industry` and `industry_search` in place of `district`, `state_districts`, `naics` and `naics_search`, respectively. Existing installations keep their version.
 
 This release sends `X-API-Version: 2.5.0` on API tool calls and retries over both stdio and HTTP. Discovery reports the same version. The hosted service uses its deployed package.
 
@@ -345,7 +349,7 @@ Remove explicit depth and detail arguments. Use `email` for validation and `emai
 
 County is the public name for counties and comparable administrative areas internationally. Use `county` and the State counties operation. Read `county`, `county_name`, `county_name_local` and `counties` in affected geography results; City `capital_of` uses `county` for this administrative level. Actual local types such as `department` and `district` retain their meaning.
 
-This is a breaking field-read upgrade from earlier contracts. Canonical tools are `county` and `state_counties`. Deprecated `district` and `state_districts` tools preserve their historical result keys and omit the added County `iso_code` through a tool-only adapter; other geography tools use the canonical County fields. Update property reads before upgrading. Older installed packages keep their existing API contract, and this client does not change an account's saved default.
+Use `county` for one county and `state_counties` for the list. Both include `iso_code` when available. Older installed packages keep their existing API contract.
 
 ## Development
 
