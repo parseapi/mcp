@@ -2750,7 +2750,7 @@ function buildServer(key, transport, options = {}) {
     "name",
     "Parse a name into prefix, first, middle, last and suffix. Eligible plans include gender evidence, salutation, short and directory formats, and initials. Country scopes gender evidence. name_locale selects formatting rules. Junk returns valid false.",
     {
-      name: z5.string().describe("The name to parse, e.g. Smith, John or BILLY OSHALL"),
+      name: z5.string().describe("The name to parse, e.g. Smith, John or ALEX MORGAN"),
       country: z5.string().optional().describe("ISO2 country context for gender, e.g. IT"),
       name_locale: z5.string().min(2).max(64).optional().describe("Name-formatting locale, e.g. en or ja. Defaults to en. Changes formatting only, not parsing or gender evidence.")
     },
