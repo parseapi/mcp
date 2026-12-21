@@ -192,7 +192,7 @@ Set `PARSEAPI_KEY` in the process environment for lookups. Compact mode groups n
 
 `lookup` uses the same input validation, cancellation, version pin, SDK and billing behavior as the named tools. It executes one operation and cannot run arbitrary code or request arbitrary URLs. Full mode is the default and preserves existing named lookup calls. The same process setting supports self-hosted HTTP.
 
-The policy source for this release is the API’s `src/route/help/agent-catalog-2.5.json`. Mini guides contain ordinary HTTP instructions; MCP keeps the tool policies and schemas. Frozen API 1.0.0 help stays unchanged. In a ParseAPI workspace, run `npm run catalog:sync` to copy a reviewed policy change, then `npm run catalog:check`. An independent checkout can pass `-- --source /path/to/api`. Package builds use the checked-in copy and do not need the API checkout or a network request.
+The package includes the tool catalog. You can build the server without downloading the catalog or checking out a separate API repository.
 
 ## Bulk files
 

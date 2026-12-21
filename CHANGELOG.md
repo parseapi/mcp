@@ -4,10 +4,9 @@
 
 Install with `npx -y parseapi-mcp@2.0.0`. Existing npm channels stay pinned. The HTTP API stays at 2.5.0.
 
-- Hosted OAuth now rechecks the grant for each request. A separate lookup-only resource exposes 54 tools and rejects full-access tokens, direct keys, jobs and separately metered checks. Deploy the matching internal resolver first.
-- Standard hosted OAuth follows the current team role. Members get lookups only. Owners and admins can also run jobs and metered checks. Archiving ends access for everyone using the connection. Restoration requires explicit owner or admin consent and fresh sign-in.
-- Metered checks and operations that can spend money now tell clients they can have irreversible effects. Refresh the tool list after changing roles.
-
+- Hosted OAuth checks access on every request. The lookup-only endpoint offers 54 tools and requires its own OAuth connection. It does not accept API keys or full-access tokens, run file jobs or perform separately metered checks.
+- The standard connection follows your current team role. Members can run lookups. Owners and admins can also run file jobs and metered checks. Archiving a connection ends access for everyone using it. An owner or admin must approve restoration, then each user must sign in again.
+- Clients can now identify metered checks and other operations that may incur charges as irreversible. Refresh the tool list after changing roles.
 - Breaking change for named tools and compact lookups. Replace `district` with `county`, `state_districts` with `state_counties`, `naics` with `industry` and `naics_search` with `industry_search`. Refresh cached tool lists.
 - County readers should use `county`, `county_name`, `county_name_local` and `counties` in place of the corresponding district keys. County results include nullable `iso_code`. Local administrative types such as `district` and NAICS data fields are unchanged.
 
@@ -43,9 +42,9 @@ Select HTTP API 2.5.0. Read IP and Postal labels from `city_name` and native Pos
 
 - Select API `2.1.0` through the existing client factory. Requested profile detail uses natural field homes instead of a response `.deep` bag.
 - **Breaking field-read migration:** update existing `.deep` reads, User-Agent identity objects and Postal/Weather detail reads with your application code. This minor version changes existing field reads; upgrade the SDK and application code together.
-- Use explicit Email verification; Carrier/HLR return their complete selected result. Preserve recorded Form/Bulk contracts and earlier saved results.
+- Request email verification separately. Carrier and HLR lookups return the full result for the selected check. Existing Form and Bulk integrations and saved results are unchanged.
 - Time success returns a compact matched `location`; ambiguity choices remain explicit. Omit unused `resolution`, City match `source`/`edit_distance`, and Holiday JSON calendar fingerprints. Update readers that relied on those removed fields.
-- Keep optional fields absent when unrequested/unavailable and preserve `null`, `false` and `0`. See the API 2.1 upgrade section in the README.
+- Keep optional fields absent when unrequested/unavailable and preserve `null`, `false` and `0`. See [API versions and migration](https://parseapi.com/docs/versioning).
 
 ## 1.12.3 — 2026-11-01
 
@@ -65,7 +64,7 @@ Select HTTP API 2.5.0. Read IP and Postal labels from `city_name` and native Pos
 
 - Add City spelling search, reviewed hierarchy and relationships, coordinate-nearby lists and city distance tools.
 - Keep existing tool names and default City responses; add geographic filters and predictable continuation.
-- Use @parseapi/sdk 1.11.0; retain private source data and exclude deferred coverage/change-feed tools.
+- Use `@parseapi/sdk` 1.11.0.
 
 ## 1.9.5
 
@@ -97,7 +96,7 @@ Select HTTP API 2.5.0. Read IP and Postal labels from `city_name` and native Pos
 - Add Bank diagnostics, POST requests, requirements and explicit US ACH helpers; Card Core and optional Deep; Provider; Industry; and Vehicle.
 - Preserve published IBAN, BIN, NPI, NAICS and VIN methods and response types alongside the new names.
 - Respect long Retry-After responses without retrying early and expose the raw header as optional error metadata.
-- Retain released Time, Tariff, Postal and Elevation behavior. Expanded Company directory changes are deferred.
+- Time, Tariff, Postal and Elevation lookups are unchanged.
 
 ## 1.6.0 - 2026-09-24
 
@@ -113,7 +112,7 @@ Adds Australian Postal suburb choices while preserving null, empty, and ambiguou
 
 Includes the G-NAF source notice for Australian Postal results and uses JavaScript SDK 1.4.0 or later.
 
-## 1.3.0 - Unreleased
+## 1.3.0
 
 Adds the Stack site inventory tool with eight technology category arrays and explicit page coverage. Uses JavaScript SDK 1.3.0 or later. Existing tools and API contract `2.0.0` remain unchanged.
 
