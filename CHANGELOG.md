@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.0
+
+This release selects HTTP 2.6.0. For a hostname such as `mail.google.com`, the Domain lookup returns `google.com` and the subdomain `mail`. Registration details can be null. Keep your original hostname if you need to match a result to your input. Holiday calendar JSON no longer includes source lists on date relationships.
+
 ## 2.0.0
 
 Install with `npx -y parseapi-mcp@2.0.0`. Existing npm channels stay pinned. The HTTP API stays at 2.5.0.

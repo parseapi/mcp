@@ -217,7 +217,7 @@ for (const [name, args, pathname, query = {}] of cases) {
 		assert.ok(init.signal instanceof AbortSignal);
 		const headers = new Headers(init.headers);
 		assert.equal(headers.get('x-api-key'), 'test_key');
-		assert.equal(headers.get('x-api-version'), '2.5.0');
+		assert.equal(headers.get('x-api-version'), '2.6.0');
 		assert.equal(headers.has('parse-version'), false);
 		if (name === 'useragent') assert.match(headers.get('user-agent'), /^parseapi-node\//);
 	});
@@ -233,7 +233,7 @@ for (const transport of ['stdio', 'http']) {
 		for (const { url, init } of calls) {
 			assert.equal(url.pathname, '/country/US');
 			assert.equal(url.search, '');
-			assert.equal(new Headers(init.headers).get('x-api-version'), '2.5.0');
+			assert.equal(new Headers(init.headers).get('x-api-version'), '2.6.0');
 			assert.equal(new Headers(init.headers).get('x-api-key'), 'test_key');
 			assert.equal(init.redirect, 'manual');
 		}

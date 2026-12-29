@@ -2,7 +2,7 @@
 import {
   buildServer,
   catalogMode
-} from "./chunk-WL6ZQQRU.js";
+} from "./chunk-QL23JDK4.js";
 
 // src/stdio.ts
 import { serveStdio } from "@modelcontextprotocol/server/stdio";

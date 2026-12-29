@@ -67,7 +67,7 @@ import * as z from "zod";
 // src/agent-catalog.json
 var agent_catalog_default = {
   schema_version: "1.0.0",
-  api_version: "2.5.0",
+  api_version: "2.6.0",
   operations: {
     email: {
       operation: "email",
@@ -104,7 +104,7 @@ var agent_catalog_default = {
           false: "When valid=true, no usable mail route, including an explicit null MX. When valid=false, routing was not checked"
         },
         domain_type: {
-          null: "No supported reserved namespace classification"
+          null: "No recognized academic, government or military suffix or exact university domain match"
         }
       },
       billing: {
@@ -142,7 +142,7 @@ var agent_catalog_default = {
         guidance: "Basic syntax and routing checks do not establish mailbox deliverability. Use email_verify explicitly for that metered operation."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/email/help",
+        help: "https://api.parseapi.com/version/2.6.0/email/help",
         guide: "https://parseapi.com/docs/email"
       }
     },
@@ -150,16 +150,17 @@ var agent_catalog_default = {
       operation: "domain",
       endpoint: "GET /domain/{domain}",
       determines: [
-        "Registry registration status",
-        "Available registration details for eligible accounts"
+        "Registration status of the registrable domain",
+        "Available registration details on every plan"
       ],
       does_not_determine: [
+        "Whether a subdomain exists or who controls it",
         "Whether a registrar will sell an unregistered domain",
         "DNS routing or mailbox deliverability",
         "A live registry query on every request"
       ],
       required_context: [
-        "domain: a registrable domain such as example.com or example.co.uk, not a URL or email address; Unicode or ASCII IDNA accepted"
+        "Supply a hostname such as mail.google.com or example.co.uk. Unicode and ASCII IDNA are accepted. Omit the URL scheme, path and email address."
       ],
       freshness: {
         mode: "observation_reuse",
@@ -173,18 +174,21 @@ var agent_catalog_default = {
       },
       uncertainty: {
         registration: {
-          omitted: "No entitled, usable registration observation"
+          null: "Details are unavailable. Read registered to distinguish a confirmed absence from an inconclusive check."
         },
         "registration.dnssec": {
           true: "Registry supplied evidence of signed delegation",
           false: "Registry supplied evidence of unsigned delegation",
           null: "Registry did not supply delegation-signing evidence",
-          omitted: "No usable registered-domain detail; unregistered availability is reported in Core"
+          omitted: "No signing information is available."
         },
         registered: {
           true: "The registry returned a matching domain record.",
           false: "The registry confirmed the domain is unregistered.",
           null: "No conclusive registry observation."
+        },
+        subdomain: {
+          null: "The input is the registrable domain or the registration boundary is unknown."
         }
       },
       billing: {
@@ -206,7 +210,7 @@ var agent_catalog_default = {
         },
         effective_access: null,
         effective_access_status: "not_checked; key fences, account access and quotas still apply",
-        profile: "Eligible accounts receive available profile fields automatically."
+        profile: "Every plan includes available registration details."
       },
       retry: {
         client: "javascript_sdk_and_mcp",
@@ -223,7 +227,7 @@ var agent_catalog_default = {
         guidance: "An unknown registered value is a completed lookup. Respect quota errors and Retry-After."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/domain/help",
+        help: "https://api.parseapi.com/version/2.6.0/domain/help",
         guide: "https://parseapi.com/docs/domain"
       }
     },
@@ -304,7 +308,7 @@ var agent_catalog_default = {
         guidance: "An empty records array and a DNS-name 404 are negative answers, not transient failures. Reuse records only within their remaining TTL; respect rate and quota errors."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/dns/help",
+        help: "https://api.parseapi.com/version/2.6.0/dns/help",
         guide: "https://parseapi.com/docs/dns"
       }
     },
@@ -376,7 +380,7 @@ var agent_catalog_default = {
         guidance: "Do not retry solely because mx is empty. Use email for mail-route validation or dns for explicit A/AAAA records; respect rate and quota errors."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/mx/help",
+        help: "https://api.parseapi.com/version/2.6.0/mx/help",
         guide: "https://parseapi.com/docs/mx"
       }
     },
@@ -474,7 +478,7 @@ var agent_catalog_default = {
         guidance: "Preserve unknowns and reported zero. Respect rate and quota errors."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/country/help",
+        help: "https://api.parseapi.com/version/2.6.0/country/help",
         guide: "https://parseapi.com/docs/country"
       }
     },
@@ -595,7 +599,7 @@ var agent_catalog_default = {
         guidance: "Do not retry unresolved/ambiguous locations or rejected wall times automatically. Correct the input or choose a resolution. Retried calls with omitted at evaluate a later now; pin an explicit instant when repeatability matters."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/time/help",
+        help: "https://api.parseapi.com/version/2.6.0/time/help",
         guide: "https://parseapi.com/docs/time"
       }
     },
@@ -701,7 +705,7 @@ var agent_catalog_default = {
         guidance: "Do not retry a successful unknown prefix or null fields to manufacture a match. Honor Retry-After; waits over five seconds return the API error without automatic retry."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/card/help",
+        help: "https://api.parseapi.com/version/2.6.0/card/help",
         guide: "https://parseapi.com/docs/card",
         attribution: "https://parseapi.com/legal/attribution#bin"
       }
@@ -772,7 +776,7 @@ var agent_catalog_default = {
         guidance: "Do not retry an empty match list automatically. Correct or broaden the identifier query."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/time/help",
+        help: "https://api.parseapi.com/version/2.6.0/time/help",
         guide: "https://parseapi.com/docs/time"
       }
     },
@@ -840,7 +844,7 @@ var agent_catalog_default = {
         guidance: "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/emoji/help",
+        help: "https://api.parseapi.com/version/2.6.0/emoji/help",
         guide: "https://parseapi.com/docs/emoji"
       }
     },
@@ -908,7 +912,7 @@ var agent_catalog_default = {
         guidance: "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/emoji/help",
+        help: "https://api.parseapi.com/version/2.6.0/emoji/help",
         guide: "https://parseapi.com/docs/emoji"
       }
     },
@@ -975,7 +979,7 @@ var agent_catalog_default = {
         guidance: "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/emoji/help",
+        help: "https://api.parseapi.com/version/2.6.0/emoji/help",
         guide: "https://parseapi.com/docs/emoji"
       }
     },
@@ -1030,7 +1034,7 @@ var agent_catalog_default = {
         guidance: "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/emoji/help",
+        help: "https://api.parseapi.com/version/2.6.0/emoji/help",
         guide: "https://parseapi.com/docs/emoji"
       }
     },
@@ -1097,7 +1101,7 @@ var agent_catalog_default = {
         guidance: "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/emoji/help",
+        help: "https://api.parseapi.com/version/2.6.0/emoji/help",
         guide: "https://parseapi.com/docs/emoji"
       }
     },
@@ -1164,7 +1168,7 @@ var agent_catalog_default = {
         guidance: "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/emoji/help",
+        help: "https://api.parseapi.com/version/2.6.0/emoji/help",
         guide: "https://parseapi.com/docs/emoji"
       }
     },
@@ -1226,7 +1230,7 @@ var agent_catalog_default = {
         guidance: "Do not retry to fill missing source facts or unsupported glyphs. Ordinary retries can consume additional pooled requests; rate and quota limits still apply."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/emoji/help",
+        help: "https://api.parseapi.com/version/2.6.0/emoji/help",
         guide: "https://parseapi.com/docs/emoji"
       }
     },
@@ -1262,7 +1266,7 @@ var agent_catalog_default = {
       },
       access: {
         plans: "all",
-        credentials: "Existing permitted API or app key; API 2.5.0",
+        credentials: "Existing permitted API or app key; API 2.6.0",
         effective_access: null,
         preflight_and_tasks: "Unsupported by the current single-value preflight/task execution contract; use a direct collection lookup."
       },
@@ -1272,7 +1276,7 @@ var agent_catalog_default = {
         "Optional type and region; a region must be represented in every reached annual calendar"
       ],
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/holiday/help",
+        help: "https://api.parseapi.com/version/2.6.0/holiday/help",
         reference: "https://parseapi.com/docs/holiday"
       },
       retry: {
@@ -1350,7 +1354,7 @@ var agent_catalog_default = {
         effective_access: null
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/holiday/help",
+        help: "https://api.parseapi.com/version/2.6.0/holiday/help",
         reference: "https://parseapi.com/docs/holiday"
       },
       retry: {
@@ -1390,7 +1394,7 @@ var agent_catalog_default = {
           },
           access: {
             plans: "all",
-            credentials: "Existing permitted API or app key; API 2.5.0",
+            credentials: "Existing permitted API or app key; API 2.6.0",
             effective_access: null,
             preflight_and_tasks: "Unsupported by the current single-value preflight/task execution contract; use a direct collection lookup."
           },
@@ -1400,7 +1404,7 @@ var agent_catalog_default = {
             "Optional type and region; a region must be represented in every reached annual calendar"
           ],
           docs: {
-            help: "https://api.parseapi.com/version/2.5.0/holiday/help",
+            help: "https://api.parseapi.com/version/2.6.0/holiday/help",
             reference: "https://parseapi.com/docs/holiday"
           },
           retry: {
@@ -1504,7 +1508,7 @@ var agent_catalog_default = {
         guidance: "A successful response with unknown facts is a completed result, not a reason to retry. Respect explicit unavailable errors and retry guidance."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/postal/help",
+        help: "https://api.parseapi.com/version/2.6.0/postal/help",
         guide: "https://parseapi.com/docs/postal"
       }
     },
@@ -1566,7 +1570,7 @@ var agent_catalog_default = {
         guidance: "A successful response with unknown facts is a completed result, not a reason to retry. Respect explicit unavailable errors and retry guidance."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/postal/help",
+        help: "https://api.parseapi.com/version/2.6.0/postal/help",
         guide: "https://parseapi.com/docs/postal"
       }
     },
@@ -1627,7 +1631,7 @@ var agent_catalog_default = {
         guidance: "A successful response with unknown facts is a completed result, not a reason to retry. Respect explicit unavailable errors and retry guidance."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/postal/help",
+        help: "https://api.parseapi.com/version/2.6.0/postal/help",
         guide: "https://parseapi.com/docs/postal"
       }
     },
@@ -1736,7 +1740,7 @@ var agent_catalog_default = {
         ]
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/city/help",
+        help: "https://api.parseapi.com/version/2.6.0/city/help",
         guide: "https://parseapi.com/docs/city",
         selection: "https://parseapi.com/docs/city#choose-a-city",
         continuity: "https://parseapi.com/docs/city#stable-ids"
@@ -1787,7 +1791,7 @@ var agent_catalog_default = {
           false: "When valid=true, no usable mail route, including an explicit null MX. When valid=false, routing was not checked"
         },
         domain_type: {
-          null: "No supported reserved namespace classification"
+          null: "No recognized academic, government or military suffix or exact university domain match"
         },
         deliverable: {
           true: "Independent positive delivery verdict; catchall or disposable membership does not change this fact. This is not a guarantee of final inbox delivery.",
@@ -1862,7 +1866,7 @@ var agent_catalog_default = {
         guidance: "Do not infer a retry from null. Repeated completed checks consume additional verification units; a transport failure does not prove the previous attempt was unbilled. DNS failures can return 503 before mailbox verification."
       },
       docs: {
-        help: "https://api.parseapi.com/version/2.5.0/email/help",
+        help: "https://api.parseapi.com/version/2.6.0/email/help",
         guide: "https://parseapi.com/docs/email"
       }
     }
@@ -2089,7 +2093,7 @@ function registerBulk(server, key, transport) {
 // package.json
 var package_default = {
   name: "parseapi-mcp",
-  version: "2.0.0",
+  version: "2.1.0",
   mcpName: "com.parseapi/mcp",
   description: "Official ParseAPI MCP server. Look up places, addresses, company numbers, email, phone, weather, dates and more.",
   keywords: [
@@ -2139,7 +2143,7 @@ var package_default = {
   dependencies: {
     "@modelcontextprotocol/node": "^2.0.0",
     "@modelcontextprotocol/server": "^2.0.0",
-    "@parseapi/sdk": "1.18.0",
+    "@parseapi/sdk": "1.19.0",
     zod: "^4.0.0"
   },
   devDependencies: {
@@ -2151,7 +2155,7 @@ var package_default = {
 
 // src/registry.ts
 var VERSION = package_default.version;
-var API_VERSION = "2.5.0";
+var API_VERSION = "2.6.0";
 var AU_POSTAL_NOTICE = "Incorporates or developed using G-NAF \xA9 Geoscape Australia licensed by the Commonwealth of Australia under the Open Geo-coded National Address File (G-NAF) End User Licence Agreement. Geographic choices are not mailing-address verification. Source, adaptations and licence: https://parseapi.com/legal/attribution#postal-au";
 var lat = z5.number().min(-90).max(90).describe("Latitude in decimal degrees");
 var lon = z5.number().min(-180).max(180).describe("Longitude in decimal degrees");
@@ -2692,7 +2696,7 @@ function buildServer(key, transport, options = {}) {
   );
   tool(
     "domain",
-    "Check whether a domain is registered: registered is true for a registry record, false for confirmed absence, and null when unknown. Paid plans include available registration dates, registrar, status and DNSSEC automatically. Missing or null DNSSEC is unknown, while false means unsigned. Use dns for DNS records and mx for mail routing.",
+    "Check registration for a hostname\u2019s registrable domain. Read domain and subdomain separately. Registered is true for a record, false for confirmed absence and null when unknown. Every plan includes available registration details. Use DNS for hostname records and MX for mail routing.",
     { domain: z5.string().describe("Domain name, e.g. example.com") },
     (c, a, request) => c.domain(a.domain, request)
   );

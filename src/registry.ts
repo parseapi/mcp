@@ -11,7 +11,7 @@ import { registerBulk } from './bulk.js';
 
 import packageJson from '../package.json' with { type: 'json' };
 export const VERSION = packageJson.version;
-const API_VERSION = '2.5.0';
+const API_VERSION = '2.6.0';
 const AU_POSTAL_NOTICE = 'Incorporates or developed using G-NAF © Geoscape Australia licensed by the Commonwealth of Australia under the Open Geo-coded National Address File (G-NAF) End User Licence Agreement. Geographic choices are not mailing-address verification. Source, adaptations and licence: https://parseapi.com/legal/attribution#postal-au';
 
 type Client = ReturnType<typeof parseAPI>;
@@ -541,7 +541,7 @@ export function buildServer(key: string | null, transport: Transport, options: {
 
 	tool(
 		'domain',
-		'Check whether a domain is registered: registered is true for a registry record, false for confirmed absence, and null when unknown. Paid plans include available registration dates, registrar, status and DNSSEC automatically. Missing or null DNSSEC is unknown, while false means unsigned. Use dns for DNS records and mx for mail routing.',
+		'Check registration for a hostname’s registrable domain. Read domain and subdomain separately. Registered is true for a record, false for confirmed absence and null when unknown. Every plan includes available registration details. Use DNS for hostname records and MX for mail routing.',
 		{ domain: z.string().describe('Domain name, e.g. example.com') },
 		(c, a, request) => c.domain(a.domain, request)
 	);

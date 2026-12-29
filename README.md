@@ -6,6 +6,13 @@ Verify contact details, research companies and enrich spreadsheets. All from the
 
 [See ParseAPI in action](https://parseapi.com/mcp) · [Local setup](#local) · [Tools](#tools) · [Bulk files](#bulk-files) · [API versions](#api-versions)
 
+## HTTP 2.6.0
+
+This release selects HTTP 2.6.0. For a hostname such as `mail.google.com`, the Domain lookup returns `google.com` and the subdomain `mail`. Registration details can be null. Keep your original hostname if you need to match a result to your input. Holiday calendar JSON no longer includes source lists on date relationships.
+
+The Holiday tools cover a year or a date. Use the HTTP calendar endpoint for date relationships.
+
+
 ## Hosted
 
 Add this server URL to your AI app and sign in with ParseAPI. You can start on the Free plan.
@@ -65,14 +72,14 @@ For CI or a headless client, use a [secret API key](https://parseapi.com/dashboa
 
 For a client that runs a local server over stdio, use Node.js 20 or later. Set `PARSEAPI_KEY` to your secret key in the client’s private configuration.
 
-Run `parseapi-mcp@2.0.0` for HTTP API 2.5.0 with `@parseapi/sdk@1.18.0`.
+Run `parseapi-mcp@2.1.0` for HTTP API 2.6.0 with `@parseapi/sdk@1.19.0`.
 
 ```json
 {
   "mcpServers": {
     "parseAPI": {
       "command": "npx",
-      "args": ["-y", "parseapi-mcp@2.0.0"],
+      "args": ["-y", "parseapi-mcp@2.1.0"],
       "env": { "PARSEAPI_KEY": "your-api-key" }
     }
   }
@@ -315,7 +322,7 @@ spellings. Use the existing lookup methods for each resource.
 
 Version 2.0.0 keeps HTTP API 2.5.0. Refresh the tool list and use `county`, `state_counties`, `industry` and `industry_search` in place of `district`, `state_districts`, `naics` and `naics_search`, respectively. Existing installations keep their version.
 
-This release sends `X-API-Version: 2.5.0` on API tool calls and retries over both stdio and HTTP. Discovery reports the same version. The hosted service uses its deployed package.
+This release sends `X-API-Version: 2.6.0` on API tool calls and retries over both stdio and HTTP. Discovery reports the same version. The hosted service uses its deployed package.
 
 For local stdio, pin the MCP package version in your app configuration. Review the [changelog](https://github.com/parseapi/mcp/blob/main/CHANGELOG.md) and test new releases before upgrading. A newer package can select a different API contract. Individual tool calls have no version argument.
 
@@ -323,13 +330,13 @@ MCP packages older than 1.0.0 keep their existing behavior and use the team's de
 
 ## Follow an IP to its city
 
-In HTTP 2.5.0, an IP result with city detail includes `city_name` for display and `city` for lookup. Pass a non-null `city` directly to the City lookup. The City response returns the same key in `city` and the display name in `name`. When only the name is known, `city` is null. Free keyed IP lookups omit both fields. HTTP 2.4.0 callers continue to receive the IP label in `city` and the City key in `id`.
+In HTTP 2.6.0, an IP result with city detail includes `city_name` for display and `city` for lookup. Pass a non-null `city` directly to the City lookup. The City response returns the same key in `city` and the display name in `name`. When only the name is known, `city` is null. Free keyed IP lookups omit both fields. HTTP 2.4.0 callers continue to receive the IP label in `city` and the City key in `id`.
 
-In 2.5, Address, Carrier and company addresses also use `city_name` for display and `city` for lookup. Carrier describes the number’s rate center. A null key means there is no verified link. Point uses `nearest.city`, Time uses `location.city`, and capitals and county seats use `capital.city` and `seat.city`. City lists use `city` and `parent.city`. Company profiles, search results and lookup choices use `company`. Follow `parent.company` for the parent profile. Earlier clients keep their existing fields.
+In 2.6, Address, Carrier and company addresses also use `city_name` for display and `city` for lookup. Carrier describes the number’s rate center. A null key means there is no verified link. Point uses `nearest.city`, Time uses `location.city`, and capitals and county seats use `capital.city` and `seat.city`. City lists use `city` and `parent.city`. Company profiles, search results and lookup choices use `company`. Follow `parent.company` for the parent profile. Earlier clients keep their existing fields.
 
 On an ambiguous lookup, use the selected match’s `city` or `company` to fetch the full record.
 
-Postal 2.5 uses the same City key. For example, `/postal/1011AB?country=NL` returns `city: "city_9zs9vgmwsdqp"` and `city_name: "Amsterdam"`. Display `city_name` or its native form, `city_name_local`. A null key means the locality has no verified City link. Nearby results, distance endpoints and individual choices on shared postcodes also use `city` and `city_name`. In 2.4, Postal uses `city` for the label and `city_local` for its native form.
+Postal 2.6 uses the same City key. For example, `/postal/1011AB?country=NL` returns `city: "city_9zs9vgmwsdqp"` and `city_name: "Amsterdam"`. Display `city_name` or its native form, `city_name_local`. A null key means the locality has no verified City link. Nearby results, distance endpoints and individual choices on shared postcodes also use `city` and `city_name`. In 2.4, Postal uses `city` for the label and `city_local` for its native form.
 
 ## Capital coordinate migration
 
